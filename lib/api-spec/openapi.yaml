@@ -1,0 +1,171 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+paths:
+  /employees:
+    get:
+      operationId: listEmployees
+      responses:
+        "200":
+          description: Employees
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Employee" } }
+    post:
+      operationId: createEmployee
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmployeeInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Employee" }
+  /employees/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    put:
+      operationId: updateEmployee
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmployeeInput" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Employee" }
+    delete:
+      operationId: deleteEmployee
+      responses:
+        "204": { description: Deleted }
+  /evaluations:
+    post:
+      operationId: saveEvaluation
+      description: Upsert today's evaluation using server date in Asia/Riyadh. Date cannot be supplied.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EvaluationInput" }
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Evaluation" }
+  /evaluations/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    put:
+      operationId: updateEvaluation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EvaluationInput" }
+      responses:
+        "200":
+          description: Updated, original date preserved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Evaluation" }
+    delete:
+      operationId: deleteEvaluation
+      responses:
+        "204": { description: Deleted }
+  /report:
+    get:
+      operationId: getReport
+      parameters:
+        - { name: month, in: query, schema: { type: string } }
+        - { name: date, in: query, schema: { type: string } }
+        - { name: shift, in: query, schema: { type: string, enum: [all, morning, evening, night] } }
+      responses:
+        "200":
+          description: Report with all matching daily records; calculate monthly employee scores as mean of daily scores
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Report" }
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+components:
+  schemas:
+    EmployeeInput:
+      type: object
+      required: [name, shift]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        shift: { type: string, enum: [morning, evening, night] }
+    Employee:
+      allOf:
+        - { $ref: "#/components/schemas/EmployeeInput" }
+        - type: object
+          required: [id]
+          properties:
+            id: { type: integer }
+    EvaluationInput:
+      type: object
+      required: [employeeId, tasks, tickets, quality, communication, teamwork, initiative, problemSolving, timeManagement, compliance, achievement]
+      properties:
+        employeeId: { type: integer }
+        tasks: { type: integer, minimum: 0, maximum: 100000 }
+        tickets: { type: integer, minimum: 0, maximum: 100000 }
+        quality: { type: number, minimum: 0, maximum: 5 }
+        communication: { type: number, minimum: 0, maximum: 5 }
+        teamwork: { type: number, minimum: 0, maximum: 5 }
+        initiative: { type: number, minimum: 0, maximum: 5 }
+        problemSolving: { type: number, minimum: 0, maximum: 5 }
+        timeManagement: { type: number, minimum: 0, maximum: 5 }
+        compliance: { type: number, minimum: 0, maximum: 5 }
+        achievement: { type: number, minimum: 0, maximum: 5 }
+    Evaluation:
+      allOf:
+        - { $ref: "#/components/schemas/EvaluationInput" }
+        - type: object
+          required: [id, date, updatedAt, score]
+          properties:
+            id: { type: integer }
+            date: { type: string }
+            updatedAt: { type: string }
+            score: { type: number }
+    Report:
+      type: object
+      required: [today, employees, evaluations]
+      properties:
+        today: { type: string }
+        employees: { type: array, items: { $ref: "#/components/schemas/Employee" } }
+        evaluations: { type: array, items: { $ref: "#/components/schemas/Evaluation" } }
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+

@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "أداء | منصة تقييم الموظفين"
+description = "منصة عربية لتقييم الموظفين بالأرقام مع تاريخ تلقائي وجدول أداء ورسوم بيانية وتصدير وطباعة ومشاركة التقارير."
+version = "1.0.0"
+id = "artifacts/employee-performance"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21487
+
+[services.development]
+run = "pnpm --filter @workspace/employee-performance run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/employee-performance", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/employee-performance/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21487"
+BASE_PATH = "/"
