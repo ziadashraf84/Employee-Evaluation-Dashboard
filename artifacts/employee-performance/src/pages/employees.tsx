@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useListEmployees, getListEmployeesQueryKey, type Employee } from '@workspace/api-client-react';
-import { Loader2, Pencil, Plus, Trash2, UserPlus } from 'lucide-react';
+import { ArrowDown, ArrowUp, Loader2, Pencil, Plus, Trash2, UserPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -12,61 +12,100 @@ import { ShiftBadge } from '@/components/shift-badge';
 import { ErrorPanel, TableSkeleton } from '@/components/states';
 import { usePerfMutations, REFETCH_MS } from '@/hooks/use-perf';
 import { useToast } from '@/hooks/use-toast';
-import { errMsg, matchSearch, SHIFTS, type Shift } from '@/lib/perf';
+import { errMsg, matchSearch, SHIFTS, sortEmployees, type Shift } from '@/lib/perf';
 import { cn } from '@/lib/utils';
 
 export default function EmployeesPage() {
   const list = useListEmployees({ query: { queryKey: getListEmployeesQueryKey(), refetchInterval: REFETCH_MS } });
-  const { createEmployee, updateEmployee, deleteEmployee } = usePerfMutations();
+  const { createEmployee, updateEmployee, deleteEmployee, reorderEmployees } = usePerfMutations();
   const { toast } = useToast();
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<Employee | 'new' | null>(null);
   const [name, setName] = useState('');
   const [shift, setShift] = useState<Shift>('morning');
+  const [position, setPosition] = useState('');
   const [nameErr, setNameErr] = useState('');
+  const [posErr, setPosErr] = useState('');
   const [toDelete, setToDelete] = useState<Employee | null>(null);
+
+  const all = useMemo(() => sortEmployees(list.data ?? []), [list.data]);
+  const searching = search.trim() !== '';
+  const employees = all.filter((e) => matchSearch(e.name, search));
+  const pending = createEmployee.isPending || updateEmployee.isPending || reorderEmployees.isPending;
+  const maxPos = editing === 'new' ? all.length + 1 : all.length;
 
   const open = (e: Employee | 'new') => {
     setEditing(e);
     setName(e === 'new' ? '' : e.name);
     setShift(e === 'new' ? 'morning' : e.shift);
+    setPosition(String(e === 'new' ? all.length + 1 : all.findIndex((x) => x.id === e.id) + 1));
     setNameErr('');
+    setPosErr('');
+  };
+
+  const persistOrder = (ids: number[], msg?: string) =>
+    reorderEmployees.mutate({ data: { employeeIds: ids } }, {
+      onSuccess: () => msg && toast({ title: msg }),
+      onError: (e) => toast({ title: 'Could not save order', description: errMsg(e), variant: 'destructive' }),
+    });
+
+  const move = (index: number, delta: number) => {
+    const ids = all.map((e) => e.id);
+    const j = index + delta;
+    if (j < 0 || j >= ids.length) return;
+    [ids[index], ids[j]] = [ids[j], ids[index]];
+    persistOrder(ids);
   };
 
   const save = () => {
     const n = name.trim();
-    if (!n || n.length > 120) return setNameErr('الاسم مطلوب (حتى 120 حرفاً)');
-    const opts = {
-      onSuccess: () => { toast({ title: editing === 'new' ? 'تمت إضافة الموظف' : 'تم حفظ التعديلات' }); setEditing(null); },
-      onError: (e: unknown) => toast({ title: 'تعذر الحفظ', description: errMsg(e), variant: 'destructive' }),
-    };
-    if (editing === 'new') createEmployee.mutate({ data: { name: n, shift } }, opts);
-    else if (editing) updateEmployee.mutate({ id: editing.id, data: { name: n, shift } }, opts);
+    let bad = false;
+    if (!n || n.length > 120) { setNameErr('Name is required (up to 120 characters)'); bad = true; } else setNameErr('');
+    const p = Number(position);
+    if (!Number.isInteger(p) || p < 1 || p > maxPos) { setPosErr(`Whole number from 1 to ${maxPos}`); bad = true; } else setPosErr('');
+    if (bad) return;
+    const onError = (e: unknown) => toast({ title: 'Could not save', description: errMsg(e), variant: 'destructive' });
+    if (editing === 'new') {
+      createEmployee.mutate({ data: { name: n, shift, sortOrder: p - 1 } }, {
+        onSuccess: () => {
+          toast({ title: 'Employee added' });
+          setEditing(null);
+        },
+        onError,
+      });
+    } else if (editing) {
+      const id = editing.id;
+      updateEmployee.mutate({ id, data: { name: n, shift, sortOrder: p - 1 } }, {
+        onSuccess: () => { toast({ title: 'Changes saved' }); setEditing(null); },
+        onError,
+      });
+    }
   };
-
-  const employees = (list.data ?? []).filter((e) => matchSearch(e.name, search));
-  const pending = createEmployee.isPending || updateEmployee.isPending;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl md:text-3xl font-bold">الموظفون</h1>
-          <p className="text-sm text-muted-foreground">الاسم والوردية فقط. حذف الموظف يحذف تقييماته أيضاً.</p>
+          <h1 className="font-display text-2xl md:text-3xl font-bold">Employees</h1>
+          <p className="text-sm text-muted-foreground">Name, shift and position. This order is used in the report, chart, entry list, export and archive.</p>
         </div>
-        <Button onClick={() => open('new')} data-testid="button-add-employee"><Plus className="size-4" /> إضافة موظف</Button>
+        <Button onClick={() => open('new')} data-testid="button-add-employee"><Plus className="size-4" /> Add employee</Button>
       </div>
 
       <div className="grid grid-cols-3 gap-2 max-w-xl">
         {SHIFTS.map((s) => (
           <div key={s.key} className="rounded-lg border bg-card px-3 py-2 flex items-center justify-between">
             <ShiftBadge shift={s.key} />
-            <span className="num text-lg font-semibold" data-testid={`stat-shift-${s.key}`}>{(list.data ?? []).filter((e) => e.shift === s.key).length}</span>
+            <span className="num text-lg font-semibold" data-testid={`stat-shift-${s.key}`}>{all.filter((e) => e.shift === s.key).length}</span>
           </div>
         ))}
       </div>
 
-      <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ابحث باسم الموظف" className="max-w-sm bg-card" data-testid="input-search-employees" />
+      <div className="flex flex-wrap items-center gap-3">
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by employee name" aria-label="Search by employee name" className="max-w-sm bg-card" data-testid="input-search-employees" />
+        {searching && <span className="text-[12px] text-muted-foreground" data-testid="text-reorder-disabled">Clear the search to reorder employees.</span>}
+        {reorderEmployees.isPending && <span className="inline-flex items-center gap-1 text-[12px] text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Saving order</span>}
+      </div>
 
       {list.isError ? (
         <ErrorPanel error={list.error} onRetry={() => list.refetch()} />
@@ -75,57 +114,72 @@ export default function EmployeesPage() {
       ) : employees.length === 0 ? (
         <div className="rounded-lg border border-dashed bg-card p-10 text-center" data-testid="status-empty">
           <UserPlus className="size-8 mx-auto text-primary" />
-          <div className="font-display font-semibold mt-2">{search ? 'لا نتائج لهذا البحث' : 'لم تُضف أي موظفين بعد'}</div>
-          <p className="text-sm text-muted-foreground mt-1">أضف أول موظف وحدد ورديته لتبدأ التقييم.</p>
+          <div className="font-display font-semibold mt-2">{searching ? 'No results for this search' : 'No employees added yet'}</div>
+          <p className="text-sm text-muted-foreground mt-1">Add your first employee and choose a shift to start evaluating.</p>
         </div>
       ) : (
         <div className="rounded-lg border bg-card overflow-x-auto">
-          <table className="sheet-table w-full min-w-[520px] border-collapse text-sm" data-testid="table-employees">
+          <table className="sheet-table w-full min-w-[560px] border-collapse text-sm" data-testid="table-employees">
             <thead>
               <tr className="bg-[hsl(210_52%_17%)] text-[hsl(40_30%_94%)] text-[12px]">
-                <th className="px-2 py-2 w-10">#</th>
-                <th className="px-3 py-2 text-right">الاسم</th>
-                <th className="px-2 py-2 w-28">الوردية</th>
-                <th className="px-2 py-2 w-28">إجراءات</th>
+                <th className="px-2 py-2 w-16">Position</th>
+                <th className="px-3 py-2 text-left">Name</th>
+                <th className="px-2 py-2 w-28">Shift</th>
+                <th className="px-2 py-2 w-24">Order</th>
+                <th className="px-2 py-2 w-24">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {employees.map((e, i) => (
-                <tr key={e.id} className="rise" style={{ animationDelay: `${Math.min(i, 20) * 18}ms` }} data-testid={`row-employee-${e.id}`}>
-                  <td className="num text-center text-muted-foreground">{i + 1}</td>
-                  <td className="px-3 py-2 font-medium">{e.name}</td>
-                  <td className="text-center"><ShiftBadge shift={e.shift} /></td>
-                  <td className="text-center">
-                    <Button variant="ghost" size="icon" onClick={() => open(e)} data-testid={`button-edit-employee-${e.id}`} aria-label="تعديل"><Pencil className="size-4" /></Button>
-                    <Button variant="ghost" size="icon" className="text-destructive" onClick={() => setToDelete(e)} data-testid={`button-delete-employee-${e.id}`} aria-label="حذف"><Trash2 className="size-4" /></Button>
-                  </td>
-                </tr>
-              ))}
+              {employees.map((e, i) => {
+                const gi = all.findIndex((x) => x.id === e.id);
+                const lock = searching || reorderEmployees.isPending;
+                return (
+                  <tr key={e.id} className="rise" style={{ animationDelay: `${Math.min(i, 20) * 18}ms` }} data-testid={`row-employee-${e.id}`}>
+                    <td className="num text-center text-muted-foreground">{gi + 1}</td>
+                    <td className="px-3 py-2 font-medium break-words">{e.name}</td>
+                    <td className="text-center"><ShiftBadge shift={e.shift} /></td>
+                    <td className="text-center whitespace-nowrap">
+                      <Button variant="ghost" size="icon" disabled={lock || gi === 0} onClick={() => move(gi, -1)} data-testid={`button-move-up-${e.id}`} aria-label={`Move ${e.name} up`} title="Move up"><ArrowUp className="size-4" /></Button>
+                      <Button variant="ghost" size="icon" disabled={lock || gi === all.length - 1} onClick={() => move(gi, 1)} data-testid={`button-move-down-${e.id}`} aria-label={`Move ${e.name} down`} title="Move down"><ArrowDown className="size-4" /></Button>
+                    </td>
+                    <td className="text-center whitespace-nowrap">
+                      <Button variant="ghost" size="icon" onClick={() => open(e)} data-testid={`button-edit-employee-${e.id}`} aria-label={`Edit ${e.name}`} title="Edit"><Pencil className="size-4" /></Button>
+                      <Button variant="ghost" size="icon" className="text-destructive" onClick={() => setToDelete(e)} data-testid={`button-delete-employee-${e.id}`} aria-label={`Remove ${e.name}`} title="Remove"><Trash2 className="size-4" /></Button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       )}
 
       <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent dir="rtl" className="text-right">
-          <DialogHeader className="text-right sm:text-right">
-            <DialogTitle>{editing === 'new' ? 'إضافة موظف' : 'تعديل الموظف'}</DialogTitle>
-            <DialogDescription>حدد الاسم والوردية التي يعمل بها.</DialogDescription>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editing === 'new' ? 'Add employee' : 'Edit employee'}</DialogTitle>
+            <DialogDescription>Set the name, shift and position in the saved order.</DialogDescription>
           </DialogHeader>
           <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save(); }}>
             <div>
-              <label className="text-sm font-medium">الاسم</label>
-              <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoFocus data-testid="input-employee-name" className={cn('mt-1', nameErr && 'border-destructive')} />
+              <label className="text-sm font-medium" htmlFor="employee-name">Name</label>
+              <Input id="employee-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoFocus data-testid="input-employee-name" className={cn('mt-1', nameErr && 'border-destructive')} />
               {nameErr && <p className="text-[12px] text-destructive mt-1">{nameErr}</p>}
             </div>
             <div>
-              <label className="text-sm font-medium">الوردية</label>
+              <label className="text-sm font-medium" htmlFor="employee-position">Position</label>
+              <Input id="employee-position" type="number" inputMode="numeric" min={1} max={maxPos} step={1} value={position} onChange={(e) => setPosition(e.target.value)} data-testid="input-employee-position" className={cn('mt-1 num w-32', posErr && 'border-destructive')} />
+              <p className={cn('text-[12px] mt-1', posErr ? 'text-destructive' : 'text-muted-foreground')}>{posErr || `1 is first. Range 1 to ${maxPos}.`}</p>
+            </div>
+            <div>
+              <span className="text-sm font-medium">Shift</span>
               <div className="mt-1 grid grid-cols-3 gap-2">
                 {SHIFTS.map((s) => (
                   <button
                     type="button"
                     key={s.key}
                     onClick={() => setShift(s.key)}
+                    aria-pressed={shift === s.key}
                     data-testid={`button-employee-shift-${s.key}`}
                     className={cn('rounded-md border py-2.5 text-sm transition-all flex flex-col items-center gap-1', shift === s.key ? 'border-primary ring-2 ring-primary/20 bg-secondary' : 'hover:bg-muted')}
                   >
@@ -134,30 +188,32 @@ export default function EmployeesPage() {
                 ))}
               </div>
             </div>
-            <DialogFooter className="gap-2 sm:justify-start">
-              <Button type="submit" disabled={pending} data-testid="button-save-employee">{pending && <Loader2 className="size-4 animate-spin" />} حفظ</Button>
-              <Button type="button" variant="outline" onClick={() => setEditing(null)} data-testid="button-cancel-employee">إلغاء</Button>
+            <DialogFooter className="gap-2">
+              <Button type="button" variant="outline" onClick={() => setEditing(null)} data-testid="button-cancel-employee">Cancel</Button>
+              <Button type="submit" disabled={pending} data-testid="button-save-employee">{pending && <Loader2 className="size-4 animate-spin" />} Save</Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
 
       <AlertDialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)}>
-        <AlertDialogContent dir="rtl" className="text-right">
-          <AlertDialogHeader className="text-right sm:text-right">
-            <AlertDialogTitle>حذف {toDelete?.name}؟</AlertDialogTitle>
-            <AlertDialogDescription>سيُحذف الموظف وجميع تقييماته اليومية نهائياً.</AlertDialogDescription>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove {toDelete?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The employee will be removed from the active list and today's entry form. All past evaluations are kept and remain visible in reports and the read-only archive.
+            </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter className="gap-2 sm:justify-start">
+          <AlertDialogFooter className="gap-2">
+            <AlertDialogCancel data-testid="button-cancel-delete-employee">Cancel</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               data-testid="button-confirm-delete-employee"
               onClick={() => toDelete && deleteEmployee.mutate({ id: toDelete.id }, {
-                onSuccess: () => toast({ title: 'تم حذف الموظف' }),
-                onError: (e) => toast({ title: 'تعذر الحذف', description: errMsg(e), variant: 'destructive' }),
+                onSuccess: () => toast({ title: 'Employee removed', description: 'Historical records were archived.' }),
+                onError: (e) => toast({ title: 'Could not remove', description: errMsg(e), variant: 'destructive' }),
               })}
-            >حذف</AlertDialogAction>
-            <AlertDialogCancel data-testid="button-cancel-delete-employee">إلغاء</AlertDialogCancel>
+            >Remove</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

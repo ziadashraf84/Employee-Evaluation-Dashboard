@@ -32,7 +32,7 @@ export function EvaluationEntry({ employees, today, todayEvaluations, selectedId
 
   const submit = () => {
     if (!selectedId) {
-      toast({ title: 'اختر الموظف أولاً', variant: 'destructive' });
+      toast({ title: 'Select an employee first', variant: 'destructive' });
       return;
     }
     const v = validateDraft(draft);
@@ -44,8 +44,8 @@ export function EvaluationEntry({ employees, today, todayEvaluations, selectedId
     saveEvaluation.mutate(
       { data: { employeeId: selectedId, ...v.value } },
       {
-        onSuccess: (ev) => toast({ title: existing ? 'تم تحديث تقييم اليوم' : 'تم حفظ التقييم', description: `بتاريخ ${ev.date} — الأداء ${ev.score.toFixed(2)}%` }),
-        onError: (e) => toast({ title: 'تعذر الحفظ', description: errMsg(e), variant: 'destructive' }),
+        onSuccess: (ev) => toast({ title: existing ? "Today's evaluation updated" : 'Evaluation saved', description: `Date ${ev.date}, performance ${ev.score.toFixed(2)}%` }),
+        onError: (e) => toast({ title: 'Could not save', description: errMsg(e), variant: 'destructive' }),
       },
     );
   };
@@ -54,28 +54,28 @@ export function EvaluationEntry({ employees, today, todayEvaluations, selectedId
     <section className="no-print rounded-lg border bg-card p-4 lg:sticky lg:top-24" data-testid="form-evaluation">
       <div className="flex items-start justify-between gap-2 mb-3">
         <div>
-          <h2 className="font-display font-semibold">تقييم اليوم</h2>
-          <p className="text-[11px] text-muted-foreground">يُسجَّل تلقائياً بتاريخ اليوم، ويستبدل تقييم الموظف لنفس اليوم إن وُجد.</p>
+          <h2 className="font-display font-semibold">Today's evaluation</h2>
+          <p className="text-[11px] text-muted-foreground">Recorded automatically with today's date. Saving again replaces this employee's entry for today.</p>
         </div>
       </div>
       <div className="mb-3 flex items-center gap-2 rounded-md border border-dashed bg-accent/50 px-3 py-2 text-[12px]" data-testid="text-entry-date">
         <CalendarCheck className="size-4 text-accent-foreground" />
-        <span className="text-muted-foreground">التاريخ:</span>
+        <span className="text-muted-foreground">Date:</span>
         <span className="num font-medium">{today}</span>
         <span className="text-muted-foreground truncate">{dateLabel(today)}</span>
       </div>
-      <label className="block text-[12px] font-medium mb-1">الموظف</label>
+      <label className="block text-[12px] font-medium mb-1">Employee</label>
       <Select value={selectedId ? String(selectedId) : ''} onValueChange={(v) => onSelect(Number(v))}>
-        <SelectTrigger data-testid="select-employee"><SelectValue placeholder="اختر موظفاً" /></SelectTrigger>
-        <SelectContent dir="rtl">
+        <SelectTrigger data-testid="select-employee"><SelectValue placeholder="Select an employee" /></SelectTrigger>
+        <SelectContent>
           {employees.map((e) => (
-            <SelectItem key={e.id} value={String(e.id)}>{e.name} — {shiftLabel(e.shift)}</SelectItem>
+            <SelectItem key={e.id} value={String(e.id)}>{e.name} · {shiftLabel(e.shift)}</SelectItem>
           ))}
         </SelectContent>
       </Select>
       {selectedId && (
         <p className="mt-1.5 text-[11px]" data-testid="text-existing-status">
-          {existing ? <span className="text-primary">يوجد تقييم لهذا اليوم، تعديله سيحدّث السجل نفسه.</span> : <span className="text-muted-foreground">لا يوجد تقييم لهذا اليوم بعد.</span>}
+          {existing ? <span className="text-primary">An evaluation exists for today. Saving updates that same record.</span> : <span className="text-muted-foreground">No evaluation for today yet.</span>}
         </p>
       )}
       <div className="mt-3">
@@ -83,7 +83,7 @@ export function EvaluationEntry({ employees, today, todayEvaluations, selectedId
       </div>
       <Button className="mt-3 w-full" onClick={submit} disabled={saveEvaluation.isPending || employees.length === 0} data-testid="button-save-evaluation">
         {saveEvaluation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-        {existing ? 'تحديث تقييم اليوم' : 'حفظ التقييم'}
+        {existing ? "Update today's evaluation" : 'Save evaluation'}
       </Button>
     </section>
   );

@@ -8,10 +8,10 @@ export function ErrorPanel({ error, onRetry }: { error: unknown; onRetry: () => 
     <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-5 flex flex-wrap items-center gap-3" data-testid="status-error">
       <AlertTriangle className="size-5 text-destructive" />
       <div className="flex-1">
-        <div className="font-semibold">تعذر تحميل البيانات</div>
+        <div className="font-semibold">Could not load data</div>
         <div className="text-sm text-muted-foreground">{errMsg(error)}</div>
       </div>
-      <Button variant="outline" onClick={onRetry} data-testid="button-retry"><RotateCw className="size-4" /> إعادة المحاولة</Button>
+      <Button variant="outline" onClick={onRetry} data-testid="button-retry"><RotateCw className="size-4" /> Try again</Button>
     </div>
   );
 }

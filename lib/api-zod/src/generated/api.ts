@@ -8,13 +8,49 @@
 import * as zod from 'zod';
 
 
+export const ReorderEmployeesBody = zod.object({
+  "employeeIds": zod.array(zod.int())
+})
+
+export const reorderEmployeesResponseOneNameMax = 120;
+
+export const reorderEmployeesResponseOneSortOrderMin = 0;
+export const reorderEmployeesResponseOneSortOrderMax = 1000000;
+
+
+
+export const ReorderEmployeesResponseItem = zod.object({
+  "name": zod.string().min(1).max(reorderEmployeesResponseOneNameMax),
+  "shift": zod.enum(['morning', 'evening', 'night']),
+  "sortOrder": zod.int().min(reorderEmployeesResponseOneSortOrderMin).max(reorderEmployeesResponseOneSortOrderMax).optional()
+}).and(zod.object({
+  "id": zod.int()
+}))
+export const ReorderEmployeesResponse = zod.array(ReorderEmployeesResponseItem)
+
+
+export const GetStatisticsResponseItem = zod.object({
+  "month": zod.string(),
+  "averageScore": zod.number(),
+  "evaluatedEmployees": zod.int(),
+  "evaluations": zod.int(),
+  "tasks": zod.int(),
+  "tickets": zod.int()
+})
+export const GetStatisticsResponse = zod.array(GetStatisticsResponseItem)
+
+
 export const listEmployeesResponseOneNameMax = 120;
+
+export const listEmployeesResponseOneSortOrderMin = 0;
+export const listEmployeesResponseOneSortOrderMax = 1000000;
 
 
 
 export const ListEmployeesResponseItem = zod.object({
   "name": zod.string().min(1).max(listEmployeesResponseOneNameMax),
-  "shift": zod.enum(['morning', 'evening', 'night'])
+  "shift": zod.enum(['morning', 'evening', 'night']),
+  "sortOrder": zod.int().min(listEmployeesResponseOneSortOrderMin).max(listEmployeesResponseOneSortOrderMax).optional()
 }).and(zod.object({
   "id": zod.int()
 }))
@@ -23,20 +59,28 @@ export const ListEmployeesResponse = zod.array(ListEmployeesResponseItem)
 
 export const createEmployeeBodyNameMax = 120;
 
+export const createEmployeeBodySortOrderMin = 0;
+export const createEmployeeBodySortOrderMax = 1000000;
+
 
 
 export const CreateEmployeeBody = zod.object({
   "name": zod.string().min(1).max(createEmployeeBodyNameMax),
-  "shift": zod.enum(['morning', 'evening', 'night'])
+  "shift": zod.enum(['morning', 'evening', 'night']),
+  "sortOrder": zod.int().min(createEmployeeBodySortOrderMin).max(createEmployeeBodySortOrderMax).optional()
 })
 
 export const createEmployeeResponseOneNameMax = 120;
+
+export const createEmployeeResponseOneSortOrderMin = 0;
+export const createEmployeeResponseOneSortOrderMax = 1000000;
 
 
 
 export const CreateEmployeeResponse = zod.object({
   "name": zod.string().min(1).max(createEmployeeResponseOneNameMax),
-  "shift": zod.enum(['morning', 'evening', 'night'])
+  "shift": zod.enum(['morning', 'evening', 'night']),
+  "sortOrder": zod.int().min(createEmployeeResponseOneSortOrderMin).max(createEmployeeResponseOneSortOrderMax).optional()
 }).and(zod.object({
   "id": zod.int()
 }))
@@ -48,20 +92,28 @@ export const UpdateEmployeeParams = zod.object({
 
 export const updateEmployeeBodyNameMax = 120;
 
+export const updateEmployeeBodySortOrderMin = 0;
+export const updateEmployeeBodySortOrderMax = 1000000;
+
 
 
 export const UpdateEmployeeBody = zod.object({
   "name": zod.string().min(1).max(updateEmployeeBodyNameMax),
-  "shift": zod.enum(['morning', 'evening', 'night'])
+  "shift": zod.enum(['morning', 'evening', 'night']),
+  "sortOrder": zod.int().min(updateEmployeeBodySortOrderMin).max(updateEmployeeBodySortOrderMax).optional()
 })
 
 export const updateEmployeeResponseOneNameMax = 120;
+
+export const updateEmployeeResponseOneSortOrderMin = 0;
+export const updateEmployeeResponseOneSortOrderMax = 1000000;
 
 
 
 export const UpdateEmployeeResponse = zod.object({
   "name": zod.string().min(1).max(updateEmployeeResponseOneNameMax),
-  "shift": zod.enum(['morning', 'evening', 'night'])
+  "shift": zod.enum(['morning', 'evening', 'night']),
+  "sortOrder": zod.int().min(updateEmployeeResponseOneSortOrderMin).max(updateEmployeeResponseOneSortOrderMax).optional()
 }).and(zod.object({
   "id": zod.int()
 }))
@@ -292,6 +344,9 @@ export const GetReportQueryParams = zod.object({
 
 export const getReportResponseEmployeesItemOneNameMax = 120;
 
+export const getReportResponseEmployeesItemOneSortOrderMin = 0;
+export const getReportResponseEmployeesItemOneSortOrderMax = 1000000;
+
 export const getReportResponseEvaluationsItemOneTasksMin = 0;
 export const getReportResponseEvaluationsItemOneTasksMax = 100000;
 
@@ -328,7 +383,8 @@ export const GetReportResponse = zod.object({
   "today": zod.string(),
   "employees": zod.array(zod.object({
   "name": zod.string().min(1).max(getReportResponseEmployeesItemOneNameMax),
-  "shift": zod.enum(['morning', 'evening', 'night'])
+  "shift": zod.enum(['morning', 'evening', 'night']),
+  "sortOrder": zod.int().min(getReportResponseEmployeesItemOneSortOrderMin).max(getReportResponseEmployeesItemOneSortOrderMax).optional()
 }).and(zod.object({
   "id": zod.int()
 }))),

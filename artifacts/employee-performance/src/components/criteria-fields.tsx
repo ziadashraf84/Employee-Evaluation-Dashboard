@@ -19,12 +19,12 @@ export function validateDraft(d: EvalDraft): { ok: true; value: Record<keyof Eva
   const value = {} as Record<keyof EvalDraft, number>;
   (['tasks', 'tickets'] as const).forEach((k) => {
     const n = Number(d[k]);
-    if (d[k].trim() === '' || !Number.isInteger(n) || n < 0 || n > 100000) errors[k] = 'عدد صحيح من 0';
+    if (d[k].trim() === '' || !Number.isInteger(n) || n < 0 || n > 100000) errors[k] = 'Whole number from 0';
     value[k] = n;
   });
   CRITERIA.forEach((c) => {
     const n = Number(d[c.key]);
-    if (d[c.key].trim() === '' || Number.isNaN(n) || n < 0 || n > 5) errors[c.key] = 'من 0 إلى 5';
+    if (d[c.key].trim() === '' || Number.isNaN(n) || n < 0 || n > 5) errors[c.key] = '0 to 5';
     value[c.key] = n;
   });
   return Object.keys(errors).length ? { ok: false, errors } : { ok: true, value };
@@ -62,8 +62,8 @@ export function CriteriaFields({ draft, setDraft, errors }: { draft: EvalDraft; 
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2">
-        <NumField id="tasks" label="المهام" hint="عدد" step="1" value={draft.tasks} error={errors.tasks} onChange={set('tasks')} />
-        <NumField id="tickets" label="التذاكر" hint="عدد" step="1" value={draft.tickets} error={errors.tickets} onChange={set('tickets')} />
+        <NumField id="tasks" label="Tasks" hint="count" step="1" value={draft.tasks} error={errors.tasks} onChange={set('tasks')} />
+        <NumField id="tickets" label="Tickets" hint="count" step="1" value={draft.tickets} error={errors.tickets} onChange={set('tickets')} />
       </div>
       <div className="grid grid-cols-2 gap-2">
         {CRITERIA.map((c) => (
@@ -71,7 +71,7 @@ export function CriteriaFields({ draft, setDraft, errors }: { draft: EvalDraft; 
         ))}
       </div>
       <div className="flex items-center justify-between rounded-md bg-secondary px-3 py-2">
-        <span className="text-[11px] text-muted-foreground leading-snug">متوسط المعايير ÷ 5 × 100</span>
+        <span className="text-[11px] text-muted-foreground leading-snug">Criteria average / 5 x 100</span>
         <span className="num text-xl font-semibold text-primary" data-testid="text-score-preview">{preview == null ? '—' : `${fmt(preview)}%`}</span>
       </div>
     </div>

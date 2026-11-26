@@ -14,4 +14,9 @@ export interface EmployeeInput {
      */
   name: string;
   shift: EmployeeInputShift;
+  /**
+     * @minimum 0
+     * @maximum 1000000
+     */
+  sortOrder?: number;
 }

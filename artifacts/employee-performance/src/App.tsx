@@ -7,6 +7,7 @@ import NotFound from '@/pages/not-found';
 import ReportPage from '@/pages/report';
 import EmployeesPage from '@/pages/employees';
 import HistoryPage from '@/pages/history';
+import StatisticsPage from '@/pages/statistics';
 import { AppShell } from '@/components/app-shell';
 import {
   Route,
@@ -27,6 +28,7 @@ function Router() {
         <Route path="/" component={ReportPage} />
         <Route path="/employees" component={EmployeesPage} />
         <Route path="/history" component={HistoryPage} />
+        <Route path="/statistics" component={StatisticsPage} />
         <Route component={NotFound} />
       </Switch>
     </RoutedErrorBoundary>

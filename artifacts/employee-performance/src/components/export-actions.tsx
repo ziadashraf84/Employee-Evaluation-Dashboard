@@ -13,7 +13,7 @@ export function ExportActions({ getCsv, fileName, periodLabel, disabled }: Props
 
   const download = () => {
     downloadText(getCsv(), fileName);
-    toast({ title: 'تم تنزيل ملف CSV', description: fileName });
+    toast({ title: 'CSV file downloaded', description: fileName });
   };
 
   const share = async () => {
@@ -21,7 +21,7 @@ export function ExportActions({ getCsv, fileName, periodLabel, disabled }: Props
     const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
     if (nav.share && nav.canShare?.({ files: [file] })) {
       try {
-        await nav.share({ files: [file], title: `تقرير الأداء — ${periodLabel}`, text: `تقرير الأداء الشهري: ${periodLabel}` });
+        await nav.share({ files: [file], title: `Performance report: ${periodLabel}`, text: `Monthly performance report: ${periodLabel}` });
         return;
       } catch (e) {
         if (e instanceof DOMException && e.name === 'AbortError') return;
@@ -33,32 +33,32 @@ export function ExportActions({ getCsv, fileName, periodLabel, disabled }: Props
   return (
     <div className="no-print flex flex-wrap gap-1.5">
       <Button variant="outline" size="sm" onClick={() => window.print()} disabled={disabled} data-testid="button-print">
-        <Printer className="size-4" /> طباعة
+        <Printer className="size-4" /> Print
       </Button>
-      <Button variant="outline" size="sm" onClick={() => window.print()} disabled={disabled} data-testid="button-pdf" title="يفتح نافذة الطباعة، اختر «حفظ بصيغة PDF» كوجهة">
-        <FileText className="size-4" /> PDF عبر الطباعة
+      <Button variant="outline" size="sm" onClick={() => window.print()} disabled={disabled} data-testid="button-pdf" title="Opens the print dialog. Choose Save as PDF as the destination.">
+        <FileText className="size-4" /> PDF via print
       </Button>
       <Button variant="outline" size="sm" onClick={download} disabled={disabled} data-testid="button-csv">
         <Download className="size-4" /> CSV
       </Button>
       <Button size="sm" onClick={share} disabled={disabled} data-testid="button-share">
-        <Share2 className="size-4" /> مشاركة
+        <Share2 className="size-4" /> Share
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent dir="rtl" className="text-right">
-          <DialogHeader className="text-right sm:text-right">
-            <DialogTitle>مشاركة التقرير</DialogTitle>
+        <DialogContent>
+          <DialogHeader >
+            <DialogTitle>Share report</DialogTitle>
             <DialogDescription>
-              متصفحك لا يدعم مشاركة الملفات مباشرة. نزّل ملف التقرير ثم أرفقه في البريد أو المحادثة.
+              Your browser cannot share files directly. Download the report file, then attach it to an email or chat.
             </DialogDescription>
           </DialogHeader>
           <div className="rounded-md border bg-secondary px-3 py-2 text-sm">
             <div className="num font-medium" data-testid="text-share-filename">{fileName}</div>
-            <div className="text-[12px] text-muted-foreground">الفترة: {periodLabel} · CSV بترميز UTF-8 يفتح في Excel</div>
+            <div className="text-[12px] text-muted-foreground">Period: {periodLabel} · UTF-8 CSV, opens in Excel</div>
           </div>
-          <DialogFooter className="gap-2 sm:justify-start">
-            <Button onClick={() => { download(); setOpen(false); }} data-testid="button-share-download"><Download className="size-4" /> تنزيل الملف</Button>
-            <Button variant="outline" onClick={() => setOpen(false)} data-testid="button-share-close">إغلاق</Button>
+          <DialogFooter className="gap-2 sm:justify-end">
+            <Button onClick={() => { download(); setOpen(false); }} data-testid="button-share-download"><Download className="size-4" /> Download file</Button>
+            <Button variant="outline" onClick={() => setOpen(false)} data-testid="button-share-close">Close</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

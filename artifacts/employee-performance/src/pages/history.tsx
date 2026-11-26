@@ -1,64 +1,82 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSearch } from 'wouter';
 import { useGetReport, getGetReportQueryKey, type Evaluation } from '@workspace/api-client-react';
-import { Loader2, Lock, Pencil, Trash2 } from 'lucide-react';
+import { Lock, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
-  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { FiltersBar } from '@/components/filters-bar';
 import { ShiftBadge } from '@/components/shift-badge';
 import { ErrorPanel, TableSkeleton } from '@/components/states';
-import { CriteriaFields, draftFrom, validateDraft, emptyDraft, type EvalDraft } from '@/components/criteria-fields';
-import { usePerfMutations, REFETCH_MS } from '@/hooks/use-perf';
-import { useToast } from '@/hooks/use-toast';
-import { CRITERIA, dateLabel, dateTimeLabel, errMsg, fmt, matchSearch, riyadhToday, type ShiftFilter } from '@/lib/perf';
+import { PrintEvaluationsTable } from '@/components/print-tables';
+import { REFETCH_MS } from '@/hooks/use-perf';
+import {
+  byOrder, CRITERIA, dateLabel, dateTimeLabel, fmt, isMonth, matchSearch, monthLabel, riyadhToday,
+  SHIFT_FILTER_LABEL, type ShiftFilter,
+} from '@/lib/perf';
 
 export default function HistoryPage() {
-  const [month, setMonth] = useState(() => riyadhToday().slice(0, 7));
+  const qs = new URLSearchParams(useSearch());
+  const qMonth = qs.get('month');
+  const qDate = qs.get('date');
+  const [month, setMonth] = useState(() => (isMonth(qMonth) ? qMonth : riyadhToday().slice(0, 7)));
+  const [day, setDay] = useState<string>(() => (qDate && /^\d{4}-\d{2}-\d{2}$/.test(qDate) ? qDate : 'all'));
+  useEffect(() => { if (isMonth(qMonth)) setMonth(qMonth); }, [qMonth]);
   const [shift, setShift] = useState<ShiftFilter>('all');
   const [search, setSearch] = useState('');
   const params = { month, shift };
   const report = useGetReport(params, { query: { queryKey: getGetReportQueryKey(params), refetchInterval: REFETCH_MS } });
-  const { updateEvaluation, deleteEvaluation } = usePerfMutations();
-  const { toast } = useToast();
-  const [editing, setEditing] = useState<Evaluation | null>(null);
-  const [draft, setDraft] = useState<EvalDraft>(emptyDraft);
-  const [errors, setErrors] = useState<Partial<Record<keyof EvalDraft, string>>>({});
-  const [toDelete, setToDelete] = useState<Evaluation | null>(null);
 
-  useEffect(() => {
-    if (editing) { setDraft(draftFrom(editing)); setErrors({}); }
-  }, [editing]);
-
+  const changeMonth = (m: string) => { setMonth(m); setDay('all'); };
   const empById = useMemo(() => new Map((report.data?.employees ?? []).map((e) => [e.id, e])), [report.data]);
+  const dates = useMemo(() => [...new Set((report.data?.evaluations ?? []).map((e) => e.date))].sort().reverse(), [report.data]);
   const groups = useMemo(() => {
     const evs = (report.data?.evaluations ?? [])
       .filter((e) => empById.has(e.employeeId) && matchSearch(empById.get(e.employeeId)!.name, search))
-      .sort((a, b) => b.date.localeCompare(a.date) || (empById.get(a.employeeId)!.name.localeCompare(empById.get(b.employeeId)!.name, 'ar')));
+      .filter((e) => day === 'all' || e.date === day)
+      .sort((a, b) => b.date.localeCompare(a.date) || byOrder(empById.get(a.employeeId)!, empById.get(b.employeeId)!));
     const m = new Map<string, Evaluation[]>();
     evs.forEach((e) => m.set(e.date, [...(m.get(e.date) ?? []), e]));
     return [...m.entries()];
-  }, [report.data, empById, search]);
+  }, [report.data, empById, search, day]);
 
-  const save = () => {
-    if (!editing) return;
-    const v = validateDraft(draft);
-    if (!v.ok) return setErrors(v.errors);
-    updateEvaluation.mutate({ id: editing.id, data: { employeeId: editing.employeeId, ...v.value } }, {
-      onSuccess: (ev) => { toast({ title: 'تم تحديث التقييم', description: `التاريخ محفوظ كما هو: ${ev.date}` }); setEditing(null); },
-      onError: (e) => toast({ title: 'تعذر التحديث', description: errMsg(e), variant: 'destructive' }),
-    });
-  };
+  const scope = `${day === 'all' ? monthLabel(month) : dateLabel(day)} · ${SHIFT_FILTER_LABEL[shift]}${search ? ` · Search: ${search}` : ''}`;
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="font-display text-2xl md:text-3xl font-bold">سجل التقييمات اليومية</h1>
-        <p className="text-sm text-muted-foreground">تعديل أي تقييم سابق يحتفظ بتاريخه الأصلي.</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="font-display text-2xl md:text-3xl font-bold">Evaluation archive</h1>
+            <span className="inline-flex items-center gap-1 rounded-full border border-[hsl(var(--sidebar-primary))] bg-accent px-2.5 py-0.5 text-[11px] font-semibold text-accent-foreground" data-testid="status-read-only">
+              <Lock className="size-3" /> Read-only
+            </span>
+          </div>
+          <p className="text-sm text-muted-foreground no-print">Past records are kept permanently for viewing and printing. Today's evaluation can be edited from the monthly report.</p>
+          <p className="text-sm text-muted-foreground" data-testid="text-archive-scope">{scope}</p>
+        </div>
+        <Button variant="outline" size="sm" className="no-print" onClick={() => window.print()} disabled={!report.data || groups.length === 0} data-testid="button-print-archive">
+          <Printer className="size-4" /> Print selection
+        </Button>
       </div>
-      <FiltersBar month={month} onMonth={setMonth} shift={shift} onShift={setShift} search={search} onSearch={setSearch} />
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex-1 min-w-[280px]">
+          <FiltersBar month={month} onMonth={changeMonth} shift={shift} onShift={setShift} search={search} onSearch={setSearch} />
+        </div>
+        <label className="no-print flex items-center gap-2 rounded-lg border bg-card p-2 text-sm">
+          <span className="text-muted-foreground px-1">Day</span>
+          <select
+            value={day}
+            onChange={(e) => setDay(e.target.value)}
+            className="num rounded-md border bg-background px-2 py-1.5 text-sm"
+            data-testid="select-archive-day"
+            aria-label="Filter by exact date"
+          >
+            <option value="all">All days</option>
+            {day !== 'all' && !dates.includes(day) && <option value={day}>{day}</option>}
+            {dates.map((d) => <option key={d} value={d}>{d}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="print-only text-[9px]">Printed: {riyadhToday()} · Read-only archive</div>
 
       {report.isError ? (
         <ErrorPanel error={report.error} onRetry={() => report.refetch()} />
@@ -66,29 +84,28 @@ export default function HistoryPage() {
         <TableSkeleton />
       ) : groups.length === 0 ? (
         <div className="rounded-lg border border-dashed bg-card p-10 text-center" data-testid="status-empty">
-          <div className="font-display font-semibold">لا توجد تقييمات في هذه الفترة</div>
-          <p className="text-sm text-muted-foreground mt-1">سجّل تقييم اليوم من صفحة التقرير، أو انتقل إلى شهر آخر.</p>
+          <div className="font-display font-semibold">No evaluations in this period</div>
+          <p className="text-sm text-muted-foreground mt-1">Record today's evaluation from the report page, or pick another month or day.</p>
         </div>
       ) : (
         <div className="space-y-4">
           {groups.map(([date, evs]) => (
-            <section key={date} className="rounded-lg border bg-card rise" data-testid={`group-date-${date}`}>
+            <section key={date} className="rounded-lg border bg-card rise print-flat" data-testid={`group-date-${date}`}>
               <header className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-2.5 border-b bg-secondary/60">
                 <h2 className="font-display font-semibold">{dateLabel(date)}</h2>
-                <span className="num text-[12px] text-muted-foreground">{date} · {evs.length} تقييم · متوسط {fmt(evs.reduce((s, e) => s + e.score, 0) / evs.length)}%</span>
+                <span className="num text-[12px] text-muted-foreground">{date} · {evs.length} {evs.length === 1 ? 'evaluation' : 'evaluations'} · average {fmt(evs.reduce((s, e) => s + e.score, 0) / evs.length)}%</span>
               </header>
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto no-print">
                 <table className="sheet-table w-full min-w-[1080px] border-collapse text-[13px]">
                   <thead>
                     <tr className="text-[11px] text-muted-foreground bg-muted/50">
-                      <th className="px-3 py-1.5 text-right">الموظف</th>
-                      <th className="px-2">الوردية</th>
-                      <th className="px-2">المهام</th>
-                      <th className="px-2">التذاكر</th>
+                      <th className="px-3 py-1.5 text-left">Employee</th>
+                      <th className="px-2">Shift</th>
+                      <th className="px-2">Tasks</th>
+                      <th className="px-2">Tickets</th>
                       {CRITERIA.map((c) => <th key={c.key} className="px-1.5">{c.short}</th>)}
-                      <th className="px-2">الأداء %</th>
-                      <th className="px-2">آخر تعديل</th>
-                      <th className="px-2 w-24" />
+                      <th className="px-2">Score %</th>
+                      <th className="px-2">Last updated</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -103,58 +120,17 @@ export default function HistoryPage() {
                           {CRITERIA.map((c) => <td key={c.key} className="num text-center">{e[c.key]}</td>)}
                           <td className="num text-center font-semibold text-primary">{fmt(e.score)}</td>
                           <td className="text-center text-[11px] text-muted-foreground whitespace-nowrap px-2">{dateTimeLabel(e.updatedAt)}</td>
-                          <td className="text-center whitespace-nowrap">
-                            <Button variant="ghost" size="icon" onClick={() => setEditing(e)} data-testid={`button-edit-evaluation-${e.id}`} aria-label="تعديل"><Pencil className="size-4" /></Button>
-                            <Button variant="ghost" size="icon" className="text-destructive" onClick={() => setToDelete(e)} data-testid={`button-delete-evaluation-${e.id}`} aria-label="حذف"><Trash2 className="size-4" /></Button>
-                          </td>
                         </tr>
                       );
                     })}
                   </tbody>
                 </table>
               </div>
+              <PrintEvaluationsTable evaluations={evs} empById={empById} />
             </section>
           ))}
         </div>
       )}
-
-      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent dir="rtl" className="text-right max-h-[92dvh] overflow-y-auto">
-          <DialogHeader className="text-right sm:text-right">
-            <DialogTitle>تعديل تقييم {editing && empById.get(editing.employeeId)?.name}</DialogTitle>
-            <DialogDescription className="flex items-center gap-1.5">
-              <Lock className="size-3.5" /> التاريخ ثابت: <span className="num">{editing?.date}</span>
-            </DialogDescription>
-          </DialogHeader>
-          <CriteriaFields draft={draft} setDraft={setDraft} errors={errors} />
-          <DialogFooter className="gap-2 sm:justify-start">
-            <Button onClick={save} disabled={updateEvaluation.isPending} data-testid="button-save-edit-evaluation">{updateEvaluation.isPending && <Loader2 className="size-4 animate-spin" />} حفظ التعديل</Button>
-            <Button variant="outline" onClick={() => setEditing(null)} data-testid="button-cancel-edit-evaluation">إلغاء</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <AlertDialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)}>
-        <AlertDialogContent dir="rtl" className="text-right">
-          <AlertDialogHeader className="text-right sm:text-right">
-            <AlertDialogTitle>حذف هذا التقييم؟</AlertDialogTitle>
-            <AlertDialogDescription>
-              تقييم {toDelete && empById.get(toDelete.employeeId)?.name} بتاريخ <span className="num">{toDelete?.date}</span>. سيظهر الموظف بشرطة في ذلك اليوم.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter className="gap-2 sm:justify-start">
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              data-testid="button-confirm-delete-evaluation"
-              onClick={() => toDelete && deleteEvaluation.mutate({ id: toDelete.id }, {
-                onSuccess: () => toast({ title: 'تم حذف التقييم' }),
-                onError: (e) => toast({ title: 'تعذر الحذف', description: errMsg(e), variant: 'destructive' }),
-              })}
-            >حذف</AlertDialogAction>
-            <AlertDialogCancel data-testid="button-cancel-delete-evaluation">إلغاء</AlertDialogCancel>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }
