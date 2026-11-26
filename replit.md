@@ -1,4 +1,4 @@
-# أداء — منصة تقييم الموظفين
+# Ada — Employee Performance
 
 منصة عربية لإدارة الموظفين والتقييمات اليومية، وإصدار تقرير شهري برسم بياني وطباعة وتصدير ومشاركة.
 
@@ -30,7 +30,13 @@ _Populate as you build — non-obvious choices a reader couldn't infer from the 
 
 ## Product
 
-واجهة عربية باتجاه RTL، وإدارة الموظفين ووردياتهم، وتقييمات رقمية يومية بتاريخ تلقائي بتوقيت الرياض، وسجل للتعديل والحذف، وتقرير شهري بمرشحات متزامنة مع الرسم والتصدير. تنزيل CSV عربي، وطباعة أو حفظ PDF من المتصفح، ومشاركة ملف التقرير عند دعم المتصفح. لا توجد مصادقة حاليًا؛ أضف حماية قبل استخدام بيانات موظفين حساسة على رابط عام.
+English LTR interface with employee/shift management and saved custom roster order. Numeric daily evaluations use the automatic Riyadh date; only today's records can be edited or deleted. The archive is read-only with month/day selection and printing. Removing an employee archives their roster entry and preserves evaluations. Monthly reports use the same employee order for chart, table, entry list and CSV. Previous-month statistics exclude the current calendar month and average the per-employee monthly mean scores. Print-only landscape tables repeat headers and paginate without clipping columns; full-name horizontal charts paginate separately. PDF is saved through the browser print dialog. No authentication currently exists; add protection before using sensitive employee data on a public link.
+
+## Verification
+
+- `node scripts/performance-api.test.mjs` — development-only API regression checks; temporary fixtures are cleaned up.
+- `node scripts/performance-browser.test.mjs` — development-only Chromium checks for English/LTR, full chart names, report/archive/statistics PDFs and mobile overflow. Requires system Chromium, `pdftotext` and the running app.
+- Generated verification files live in ignored `generated-artifacts/`.
 
 ## User preferences
 

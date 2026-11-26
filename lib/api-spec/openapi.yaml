@@ -11,6 +11,30 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /employees/order:
+    put:
+      operationId: reorderEmployees
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmployeeOrderInput" }
+      responses:
+        "200":
+          description: Employees in saved order
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Employee" } }
+        "400": { description: Supply each active employee exactly once }
+  /statistics:
+    get:
+      operationId: getStatistics
+      responses:
+        "200":
+          description: Previous calendar months with recorded evaluations; mean of employee monthly mean scores
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonthlyStatistic" } }
   /employees:
     get:
       operationId: listEmployees
@@ -122,6 +146,22 @@ components:
       properties:
         name: { type: string, minLength: 1, maxLength: 120 }
         shift: { type: string, enum: [morning, evening, night] }
+        sortOrder: { type: integer, minimum: 0, maximum: 1000000 }
+    EmployeeOrderInput:
+      type: object
+      required: [employeeIds]
+      properties:
+        employeeIds: { type: array, items: { type: integer }, uniqueItems: true }
+    MonthlyStatistic:
+      type: object
+      required: [month, averageScore, evaluatedEmployees, evaluations, tasks, tickets]
+      properties:
+        month: { type: string }
+        averageScore: { type: number }
+        evaluatedEmployees: { type: integer }
+        evaluations: { type: integer }
+        tasks: { type: integer }
+        tickets: { type: integer }
     Employee:
       allOf:
         - { $ref: "#/components/schemas/EmployeeInput" }

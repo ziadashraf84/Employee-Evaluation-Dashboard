@@ -21,6 +21,24 @@ export interface EmployeeInput {
      */
   name: string;
   shift: EmployeeInputShift;
+  /**
+     * @minimum 0
+     * @maximum 1000000
+     */
+  sortOrder?: number;
+}
+
+export interface EmployeeOrderInput {
+  employeeIds: number[];
+}
+
+export interface MonthlyStatistic {
+  month: string;
+  averageScore: number;
+  evaluatedEmployees: number;
+  evaluations: number;
+  tasks: number;
+  tickets: number;
 }
 
 export type Employee = EmployeeInput & {

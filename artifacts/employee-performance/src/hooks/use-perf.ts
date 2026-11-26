@@ -1,8 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  useCreateEmployee, useUpdateEmployee, useDeleteEmployee,
+  useCreateEmployee, useUpdateEmployee, useDeleteEmployee, useReorderEmployees,
   useSaveEvaluation, useUpdateEvaluation, useDeleteEvaluation,
-  getListEmployeesQueryKey, getGetReportQueryKey,
+  getListEmployeesQueryKey, getGetReportQueryKey, getGetStatisticsQueryKey,
 } from '@workspace/api-client-react';
 
 function useInvalidate() {
@@ -10,6 +10,7 @@ function useInvalidate() {
   return () => {
     qc.invalidateQueries({ queryKey: getGetReportQueryKey() });
     qc.invalidateQueries({ queryKey: getListEmployeesQueryKey() });
+    qc.invalidateQueries({ queryKey: getGetStatisticsQueryKey() });
   };
 }
 
@@ -20,6 +21,7 @@ export function usePerfMutations() {
     createEmployee: useCreateEmployee(opts),
     updateEmployee: useUpdateEmployee(opts),
     deleteEmployee: useDeleteEmployee(opts),
+    reorderEmployees: useReorderEmployees(opts),
     saveEvaluation: useSaveEvaluation(opts),
     updateEvaluation: useUpdateEvaluation(opts),
     deleteEvaluation: useDeleteEvaluation(opts),

@@ -113,7 +113,7 @@
   --chart-4: 228 45% 42%;
   --chart-5: 4 68% 48%;
 
-  --app-font-sans: 'IBM Plex Sans Arabic', sans-serif;
+  --app-font-sans: 'IBM Plex Sans', sans-serif;
   --app-font-serif: 'Readex Pro', sans-serif;
   --app-font-mono: 'IBM Plex Mono', monospace;
   --radius: 0.5rem; /* 8px */
@@ -387,12 +387,29 @@ body{background-image:radial-gradient(hsl(206 30% 80% / .35) 1px,transparent 1px
 @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .rise{animation:rise .45s cubic-bezier(.2,.7,.2,1) both}
 .print-only{display:none}
+.hbar-track{background-image:repeating-linear-gradient(to right,hsl(206 22% 88%) 0 1px,transparent 1px 20%);}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.hbar-fill{transform-origin:left center;animation:grow .6s cubic-bezier(.2,.7,.2,1) both}
+.print-table{width:100%;table-layout:fixed;border-collapse:collapse}
+.print-table th,.print-table td{border:0.5pt solid #9aa7b4;padding:2pt 3pt;overflow-wrap:anywhere;word-break:break-word;white-space:normal;vertical-align:middle}
+.print-table thead th{background:#e3ecf3;font-weight:600}
+.print-table .c{text-align:center}
 @media print{
   @page{size:A4 landscape;margin:10mm}
-  body{background:none!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  html,body{width:auto!important;height:auto!important;overflow:visible!important}
+  body{background:none!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-size:9pt}
+  main{max-width:none!important;padding:0!important;margin:0!important}
   .no-print{display:none!important}
   .print-only{display:block!important}
-  .print-flat{box-shadow:none!important;border:none!important;overflow:visible!important}
-  .sheet-table{font-size:9px}
-  .avoid-break{break-inside:avoid}
+  table.print-only{display:table!important}
+  .print-block{display:block!important}
+  .print-flat{box-shadow:none!important;border:none!important;overflow:visible!important;padding:0!important}
+  .rise,.hbar-fill{animation:none!important;opacity:1!important;transform:none!important}
+  .print-table{font-size:7.5pt;line-height:1.25}
+  .print-table thead{display:table-header-group}
+  .print-table tfoot{display:table-footer-group}
+  .print-table tr{break-inside:avoid;page-break-inside:avoid}
+  .avoid-break,.hbar-row{break-inside:avoid;page-break-inside:avoid}
+  .print-break{break-before:page}
+  .hbar-chunk + .hbar-chunk{break-before:page}
 }

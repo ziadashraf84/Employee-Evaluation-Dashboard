@@ -4,16 +4,16 @@ export type Shift = 'morning' | 'evening' | 'night';
 export type ShiftFilter = 'all' | Shift;
 
 export const SHIFTS: { key: Shift; label: string }[] = [
-  { key: 'morning', label: 'صباحي' },
-  { key: 'evening', label: 'مسائي' },
-  { key: 'night', label: 'ليلي' },
+  { key: 'morning', label: 'Morning' },
+  { key: 'evening', label: 'Evening' },
+  { key: 'night', label: 'Night' },
 ];
 export const shiftLabel = (s: string) => SHIFTS.find((x) => x.key === s)?.label ?? s;
 export const SHIFT_FILTER_LABEL: Record<ShiftFilter, string> = {
-  all: 'كل الورديات',
-  morning: 'الوردية الصباحية',
-  evening: 'الوردية المسائية',
-  night: 'الوردية الليلية',
+  all: 'All shifts',
+  morning: 'Morning shift',
+  evening: 'Evening shift',
+  night: 'Night shift',
 };
 
 export type CriterionKey =
@@ -21,17 +21,17 @@ export type CriterionKey =
   | 'problemSolving' | 'timeManagement' | 'compliance' | 'achievement';
 
 export const CRITERIA: { key: CriterionKey; label: string; short: string }[] = [
-  { key: 'quality', label: 'جودة العمل', short: 'الجودة' },
-  { key: 'communication', label: 'مهارات التواصل', short: 'التواصل' },
-  { key: 'teamwork', label: 'العمل الجماعي والتعاون', short: 'العمل الجماعي' },
-  { key: 'initiative', label: 'المبادرة والاستباقية', short: 'المبادرة' },
-  { key: 'problemSolving', label: 'حل المشكلات', short: 'حل المشكلات' },
-  { key: 'timeManagement', label: 'إدارة الوقت', short: 'إدارة الوقت' },
-  { key: 'compliance', label: 'الالتزام بالسياسات', short: 'الالتزام' },
-  { key: 'achievement', label: 'تحقيق الأهداف', short: 'تحقيق الأهداف' },
+  { key: 'quality', label: 'Quality of work', short: 'Quality' },
+  { key: 'communication', label: 'Communication skills', short: 'Communication' },
+  { key: 'teamwork', label: 'Teamwork and collaboration', short: 'Teamwork' },
+  { key: 'initiative', label: 'Initiative and proactivity', short: 'Initiative' },
+  { key: 'problemSolving', label: 'Problem solving', short: 'Problem solving' },
+  { key: 'timeManagement', label: 'Time management', short: 'Time mgmt.' },
+  { key: 'compliance', label: 'Policy compliance', short: 'Compliance' },
+  { key: 'achievement', label: 'Goal achievement', short: 'Goals' },
 ];
 
-export const SCORE_FORMULA = 'الأداء العام = متوسط المعايير الثمانية ÷ 5 × 100 (المهام والتذاكر أعداد لا تدخل في النسبة)';
+export const SCORE_FORMULA = 'Overall performance = average of the eight criteria / 5 x 100 (tasks and tickets are counts and are not part of the score)';
 
 export function riyadhToday(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date());
@@ -41,23 +41,24 @@ export function shiftMonth(month: string, delta: number): string {
   const d = new Date(Date.UTC(y, m - 1 + delta, 1));
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
+export const isMonth = (s: string | null | undefined): s is string => !!s && /^\d{4}-(0[1-9]|1[0-2])$/.test(s);
 export function monthLabel(month: string): string {
   const [y, m] = month.split('-').map(Number);
-  return new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
-    new Date(Date.UTC(y, m - 1, 1)),
-  );
+  return new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)));
+}
+export function monthShort(month: string): string {
+  const [y, m] = month.split('-').map(Number);
+  return new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)));
 }
 export function dateLabel(date: string): string {
   const [y, m, d] = date.split('-').map(Number);
-  return new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', {
+  return new Intl.DateTimeFormat('en-GB', {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
   }).format(new Date(Date.UTC(y, m - 1, d)));
 }
 export function dateTimeLabel(iso: string): string {
   try {
-    return new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', {
-      dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Riyadh',
-    }).format(new Date(iso));
+    return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Riyadh' }).format(new Date(iso));
   } catch {
     return iso;
   }
@@ -69,6 +70,12 @@ export const fmt = (n: number | null | undefined, digits = 2) =>
 export function scoreOf(v: Pick<EvaluationInput, CriterionKey>): number {
   return (CRITERIA.reduce((s, c) => s + (Number(v[c.key]) || 0), 0) / CRITERIA.length / 5) * 100;
 }
+
+/** Saved custom order: sortOrder, then id. */
+export function byOrder(a: Employee, b: Employee) {
+  return (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER) || a.id - b.id;
+}
+export const sortEmployees = (list: Employee[]) => [...list].sort(byOrder);
 
 export type Row = {
   employee: Employee;
@@ -82,23 +89,20 @@ export type Row = {
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
 export function buildRows(employees: Employee[], evaluations: Evaluation[]): Row[] {
-  const order: Record<string, number> = { morning: 0, evening: 1, night: 2 };
-  return [...employees]
-    .sort((a, b) => order[a.shift] - order[b.shift] || a.name.localeCompare(b.name, 'ar'))
-    .map((employee) => {
-      const evs = evaluations.filter((e) => e.employeeId === employee.id);
-      const has = evs.length > 0;
-      const criteria = {} as Record<CriterionKey, number | null>;
-      CRITERIA.forEach((c) => (criteria[c.key] = mean(evs.map((e) => e[c.key]))));
-      return {
-        employee,
-        days: evs.length,
-        tasks: has ? evs.reduce((s, e) => s + e.tasks, 0) : null,
-        tickets: has ? evs.reduce((s, e) => s + e.tickets, 0) : null,
-        criteria,
-        score: mean(evs.map((e) => e.score)),
-      };
-    });
+  return sortEmployees(employees).map((employee) => {
+    const evs = evaluations.filter((e) => e.employeeId === employee.id);
+    const has = evs.length > 0;
+    const criteria = {} as Record<CriterionKey, number | null>;
+    CRITERIA.forEach((c) => (criteria[c.key] = mean(evs.map((e) => e[c.key]))));
+    return {
+      employee,
+      days: evs.length,
+      tasks: has ? evs.reduce((s, e) => s + e.tasks, 0) : null,
+      tickets: has ? evs.reduce((s, e) => s + e.tickets, 0) : null,
+      criteria,
+      score: mean(evs.map((e) => e.score)),
+    };
+  });
 }
 
 export function totals(rows: Row[], evaluations: Evaluation[]) {
@@ -134,20 +138,20 @@ function cell(v: string | number | null | undefined): string {
 export function buildCsv(rows: Row[], evaluations: Evaluation[], meta: { month: string; shift: ShiftFilter; search: string }) {
   const t = totals(rows, evaluations);
   const lines: (string | number | null)[][] = [
-    ['تقرير الأداء الشهري - أداء'],
-    ['الفترة', `${meta.month} (${monthLabel(meta.month)})`],
-    ['الوردية', SHIFT_FILTER_LABEL[meta.shift]],
-    ['البحث', meta.search || 'بدون'],
-    ['طريقة الحساب', SCORE_FORMULA + ' | المهام والتذاكر = مجموع الشهر، المعايير = متوسط الأيام'],
+    ['Monthly performance report - Ada'],
+    ['Period', `${meta.month} (${monthLabel(meta.month)})`],
+    ['Shift', SHIFT_FILTER_LABEL[meta.shift]],
+    ['Search', meta.search || 'None'],
+    ['Method', SCORE_FORMULA + ' | Tasks and tickets = monthly total, criteria = average of evaluated days'],
     [],
-    ['#', 'الموظف', 'الوردية', 'أيام التقييم', 'المهام', 'التذاكر', ...CRITERIA.map((c) => c.label), 'الأداء العام %'],
+    ['#', 'Employee', 'Shift', 'Evaluated days', 'Tasks', 'Tickets', ...CRITERIA.map((c) => c.label), 'Overall performance %'],
     ...rows.map((r, i) => [
       i + 1, r.employee.name, shiftLabel(r.employee.shift), r.days,
       r.tasks, r.tickets,
       ...CRITERIA.map((c) => (r.criteria[c.key] == null ? '-' : fmt(r.criteria[c.key]))),
-      r.score == null ? '-' : fmt(r.score),
+      r.score == null ? 'Not evaluated' : fmt(r.score),
     ]),
-    ['', 'الإجمالي', '', t.entries, t.tasks, t.tickets, ...CRITERIA.map((c) => fmt(t.criteria[c.key]).replace('—', '-')), fmt(t.score).replace('—', '-')],
+    ['', 'Total', '', t.entries, t.tasks, t.tickets, ...CRITERIA.map((c) => fmt(t.criteria[c.key]).replace('—', '-')), fmt(t.score).replace('—', '-')],
   ];
   return '\uFEFF' + lines.map((l) => l.map(cell).join(',')).join('\r\n');
 }
@@ -170,5 +174,5 @@ export function downloadText(content: string, filename: string) {
 
 export function errMsg(e: unknown) {
   if (e instanceof Error) return e.message;
-  return 'حدث خطأ غير متوقع';
+  return 'An unexpected error occurred';
 }
