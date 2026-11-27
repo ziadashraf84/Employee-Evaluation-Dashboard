@@ -6,6 +6,7 @@ import {
   GetCurrentAccessResponse, ListAccessUsersResponse, InviteAccessUserBody,
   InviteAccessUserResponse, UpdateAccessUserBody, UpdateAccessUserParams,
   UpdateAccessUserResponse, ResendAccessInvitationParams, ResendAccessInvitationResponse,
+  DeleteAccessUserParams,
 } from "@workspace/api-zod";
 import { currentAccessUser, requirePermission } from "../middlewares/access";
 import { permissionsFor } from "../lib/access-policy";
@@ -42,6 +43,29 @@ router.post("/access/users", async (req, res): Promise<void> => {
     req.log.warn("Access was reserved, but the invitation service could not deliver the email");
     res.status(502).json({ error: "The user is saved as pending, but the invitation email could not be sent. Use Resend invitation or ask the user to register with the invited email." });
   }
+});
+router.delete("/access/users/:id", async (req, res): Promise<void> => {
+  const params = DeleteAccessUserParams.safeParse(req.params);
+  if (!params.success) { res.status(400).json({ error: "Invalid user ID." }); return; }
+  const result = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(884823)`);
+    const [user] = await tx.select().from(accessUsersTable).where(eq(accessUsersTable.id, params.data.id));
+    if (!user) return { kind: "missing" as const };
+    if (user.isOwner || user.id === currentAccessUser(res).id) return { kind: "protected" as const };
+    // Remove the workspace grant only. Employee records, evaluations and the
+    // sign-in identity are independent and must not be destroyed.
+    await tx.delete(accessUsersTable).where(eq(accessUsersTable.id, user.id));
+    return { kind: "deleted" as const, user };
+  });
+  if (result.kind === "missing") { res.status(404).json({ error: "User not found." }); return; }
+  if (result.kind === "protected") {
+    res.status(409).json({ error: "The owner and your own account cannot be deleted." }); return;
+  }
+  if (result.user.clerkInvitationId) {
+    try { await clerkClient.invitations.revokeInvitation(result.user.clerkInvitationId); }
+    catch { req.log.warn("The invitation could not be revoked; the user no longer has workspace access"); }
+  }
+  res.sendStatus(204);
 });
 router.patch("/access/users/:id", async (req, res): Promise<void> => {
   const params = UpdateAccessUserParams.safeParse(req.params);

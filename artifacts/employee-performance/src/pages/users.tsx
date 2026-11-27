@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useListAccessUsers, getListAccessUsersQueryKey, getGetCurrentAccessQueryKey,
-  useInviteAccessUser, useUpdateAccessUser, useResendAccessInvitation,
+  useInviteAccessUser, useUpdateAccessUser, useResendAccessInvitation, useDeleteAccessUser,
   type AccessUser, type AssignableRole,
 } from '@workspace/api-client-react';
-import { Loader2, Lock, MailPlus, Power, RotateCw, Send } from 'lucide-react';
+import { Loader2, Lock, MailPlus, Power, RotateCw, Send, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -22,6 +22,7 @@ const ROLES: AssignableRole[] = ['editor', 'evaluator', 'viewer'];
 
 type Pending =
   | { kind: 'role'; user: AccessUser; role: AssignableRole }
+  | { kind: 'delete'; user: AccessUser }
   | { kind: 'enable'; user: AccessUser; enabled: boolean };
 
 export default function UsersPage() {
@@ -36,6 +37,7 @@ export default function UsersPage() {
   const invite = useInviteAccessUser({ mutation: { onSettled: refresh } });
   const update = useUpdateAccessUser({ mutation: { onSuccess: refresh } });
   const resend = useResendAccessInvitation({ mutation: { onSuccess: refresh } });
+  const remove = useDeleteAccessUser({ mutation: { onSuccess: refresh } });
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -63,6 +65,17 @@ export default function UsersPage() {
   const confirm = () => {
     if (!pending) return;
     const p = pending;
+    if (p.kind === 'delete') {
+      if (remove.isPending) return;
+      remove.mutate({ id: p.user.id }, {
+        onSuccess: () => {
+          setPending(null);
+          toast({ title: 'User deleted', description: `${p.user.name} no longer has workspace access. Employee records and evaluations are kept.` });
+        },
+        onError: (err) => toast({ title: 'Could not delete user', description: errMsg(err), variant: 'destructive' }),
+      });
+      return;
+    }
     const data = p.kind === 'role' ? { role: p.role } : { enabled: p.enabled };
     update.mutate({ id: p.user.id, data }, {
       onSuccess: () => toast({ title: p.kind === 'role' ? 'Role updated' : p.enabled ? 'Access re-enabled' : 'Access disabled', description: p.user.email }),
@@ -141,8 +154,8 @@ export default function UsersPage() {
                 </thead>
                 <tbody>
                   {users.map((u) => {
-                    const locked = u.isOwner || u.role === 'admin';
                     const self = me?.user.id === u.id;
+                    const locked = u.isOwner || u.role === 'admin' || self;
                     return (
                       <tr key={u.id} data-testid={`row-user-${u.id}`}>
                         <td className="px-3 py-2">
@@ -161,7 +174,7 @@ export default function UsersPage() {
                           ) : (
                             <select
                               value={u.role}
-                              disabled={update.isPending}
+                              disabled={update.isPending || remove.isPending}
                               onChange={(e) => setPending({ kind: 'role', user: u, role: e.target.value as AssignableRole })}
                               className="w-full rounded-md border bg-background px-2 py-1.5 text-sm"
                               aria-label={`Role for ${u.name}`}
@@ -173,15 +186,21 @@ export default function UsersPage() {
                         </td>
                         <td className="px-2 py-2">
                           {locked ? (
-                            <p className="text-[11.5px] text-muted-foreground">{u.isOwner ? 'Workspace owner. Configured on the server; cannot be changed or disabled here.' : 'Administrator. Protected.'}</p>
+                            <p className="text-[11.5px] text-muted-foreground">{u.isOwner ? 'Workspace owner. Cannot be changed, disabled or deleted here.' : self ? 'Your account is protected from changes and deletion here.' : 'Administrator. Protected.'}</p>
                           ) : (
                             <div className="flex flex-wrap justify-center gap-1.5">
                               {u.status === 'invited' && (
-                                <Button size="sm" variant="outline" disabled={resend.isPending} onClick={() => doResend(u)} data-testid={`button-resend-${u.id}`}><RotateCw className="size-3.5" /> Resend</Button>
+                                <Button size="sm" variant="outline" disabled={resend.isPending || remove.isPending} onClick={() => doResend(u)} data-testid={`button-resend-${u.id}`}><RotateCw className="size-3.5" /> Resend</Button>
                               )}
-                              <Button size="sm" variant="outline" className={u.status === 'disabled' ? '' : 'text-destructive'} disabled={update.isPending}
+                              <Button size="sm" variant="outline" className={u.status === 'disabled' ? '' : 'text-destructive'} disabled={update.isPending || remove.isPending}
                                 onClick={() => setPending({ kind: 'enable', user: u, enabled: u.status === 'disabled' })} data-testid={`button-toggle-access-${u.id}`}>
                                 <Power className="size-3.5" /> {u.status === 'disabled' ? 'Re-enable' : 'Disable'}
+                              </Button>
+                              <Button size="sm" variant="outline" className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                disabled={remove.isPending || update.isPending || resend.isPending}
+                                onClick={() => setPending({ kind: 'delete', user: u })} data-testid={`button-delete-user-${u.id}`}
+                                aria-label={`Delete ${u.name}`}>
+                                <Trash2 className="size-3.5" /> Delete
                               </Button>
                             </div>
                           )}
@@ -197,19 +216,25 @@ export default function UsersPage() {
         </div>
       </div>
 
-      <AlertDialog open={!!pending} onOpenChange={(o) => !o && setPending(null)}>
+      <AlertDialog open={!!pending} onOpenChange={(o) => !o && !remove.isPending && setPending(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {pending?.kind === 'role' ? `Change ${pending.user.name} to ${ROLE_LABEL[pending.role]}?` : pending?.enabled ? `Re-enable access for ${pending?.user.name}?` : `Disable access for ${pending?.user.name}?`}
+              {pending?.kind === 'delete' ? `Delete ${pending.user.name}?` : pending?.kind === 'role' ? `Change ${pending.user.name} to ${ROLE_LABEL[pending.role]}?` : pending?.enabled ? `Re-enable access for ${pending?.user.name}?` : `Disable access for ${pending?.user.name}?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {pending?.kind === 'role' ? ROLE_DESCRIPTION[pending.role] : pending?.enabled ? 'They will be able to open the ledger again with their previous role.' : 'They will immediately lose access to all reports and data. Their past evaluations are kept.'}
+              {pending?.kind === 'delete'
+                ? `This permanently removes ${pending.user.email} from this workspace's user list and immediately revokes access. Employee records and evaluations are kept. Their sign-in account is not deleted. To give access again, send a new invitation. You can disable access instead for a reversible change.`
+                : pending?.kind === 'role' ? ROLE_DESCRIPTION[pending.role] : pending?.enabled ? 'They will be able to open the ledger again with their previous role.' : 'They will immediately lose access to all reports and data. Their past evaluations are kept.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-2">
-            <AlertDialogCancel data-testid="button-cancel-user-change">Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={confirm} data-testid="button-confirm-user-change">Confirm</AlertDialogAction>
+            <AlertDialogCancel disabled={remove.isPending} data-testid="button-cancel-user-change">Cancel</AlertDialogCancel>
+            <AlertDialogAction disabled={remove.isPending}
+              className={pending?.kind === 'delete' ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90' : undefined}
+              onClick={(e) => { if (pending?.kind === 'delete') e.preventDefault(); confirm(); }} data-testid="button-confirm-user-change">
+              {remove.isPending ? <><Loader2 className="size-4 animate-spin" /> Deleting…</> : pending?.kind === 'delete' ? 'Delete user' : 'Confirm'}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

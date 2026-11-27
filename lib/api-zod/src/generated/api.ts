@@ -71,8 +71,21 @@ export const InviteAccessUserResponse = zod.object({
 })
 
 
+
+
+
+export const DeleteAccessUserParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const DeleteAccessUserResponse = zod.void()
+
+
+
+
+
 export const UpdateAccessUserParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.number().int().min(1)
 })
 
 export const UpdateAccessUserBody = zod.object({
