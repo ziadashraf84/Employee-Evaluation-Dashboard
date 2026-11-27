@@ -1,14 +1,15 @@
 import type { RequestHandler, Response } from "express";
 import { clerkClient, getAuth } from "@clerk/express";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, accessUsersTable, type AccessUserRow } from "@workspace/db";
 import { getClerkProxyHost } from "./clerkProxyMiddleware";
 import { permissionsFor, type Permission } from "../lib/access-policy";
 
 export const currentAccessUser = (res: Response) => res.locals.accessUser as AccessUserRow;
-const identityRealm = process.env.NODE_ENV === "production" ? "production" : "development";
+export const identityRealm = process.env.NODE_ENV === "production" ? "production" : "development";
 
-export const requireAccess: RequestHandler = async (req, res, next) => {
+// Verifying identity is deliberately separate from approving workspace access.
+export const requireIdentity: RequestHandler = async (req, res, next) => {
   res.setHeader("Cache-Control", "no-store, private");
   const auth = getAuth(req);
   if (!auth.userId) {
@@ -25,10 +26,11 @@ export const requireAccess: RequestHandler = async (req, res, next) => {
       res.status(403).json({ error: "Cross-origin access is not allowed." }); return;
     }
   }
-  let [user] = await db.select().from(accessUsersTable).where(and(
+  const [initial] = await db.select().from(accessUsersTable).where(and(
     eq(accessUsersTable.clerkUserId, auth.userId), eq(accessUsersTable.clerkRealm, identityRealm),
   ));
-  if (!user) {
+  let user: AccessUserRow | undefined = initial;
+  if (!user || user.status === "invited") {
     // Clerk verifies the session. Fetch the account server-side instead of
     // trusting email, role or identity passed in a request body or browser cache.
     const identity = await clerkClient.users.getUser(auth.userId);
@@ -37,38 +39,56 @@ export const requireAccess: RequestHandler = async (req, res, next) => {
       res.status(403).json({ error: "Verify your sign-in email before accessing this workspace.", code: "email_unverified" }); return;
     }
     const email = primary.emailAddress.trim().toLowerCase();
-    const [invited] = await db.select().from(accessUsersTable).where(eq(accessUsersTable.email, email));
-    if (!invited || invited.status === "disabled" ||
-      (invited.clerkRealm === identityRealm && invited.clerkUserId && invited.clerkUserId !== auth.userId)) {
-      res.status(403).json({ error: "Access is not approved for this account. Contact the workspace administrator.", code: "access_denied" }); return;
+    user = await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(884823)`);
+      const [existing] = await tx.select().from(accessUsersTable).where(eq(accessUsersTable.email, email));
+      if (!existing) {
+        const name = [identity.firstName, identity.lastName].filter(Boolean).join(" ").trim() || identity.username || email.split("@")[0];
+        const [created] = await tx.insert(accessUsersTable).values({
+          email, name: name.slice(0, 120), clerkUserId: auth.userId,
+          clerkRealm: identityRealm, role: "viewer", status: "pending",
+        }).returning();
+        return created;
+      }
+      if (existing.clerkRealm === identityRealm && existing.clerkUserId && existing.clerkUserId !== auth.userId) return undefined;
+      // Preserve approved/disabled/removed states across environments. Only the
+      // server-reserved owner can activate automatically after verified sign-in.
+      const status = existing.status === "invited" ? (existing.isOwner ? "active" : "pending") : existing.status;
+      const [bound] = await tx.update(accessUsersTable).set({
+        clerkUserId: auth.userId, clerkRealm: identityRealm, status,
+        updatedAt: new Date().toISOString(),
+      }).where(eq(accessUsersTable.id, existing.id)).returning();
+      return bound;
+    });
+    if (!user) {
+      res.status(403).json({ error: "This email is already linked to a different account. Contact the administrator.", code: "access_denied" }); return;
     }
-    const [claimed] = await db.update(accessUsersTable).set({
-      clerkUserId: auth.userId, clerkRealm: identityRealm, status: "active", updatedAt: new Date().toISOString(),
-    }).where(and(
-      eq(accessUsersTable.id, invited.id),
-      inArray(accessUsersTable.status, ["invited", "active"]),
-      // A copied development grant does not establish a production identity.
-      // Bind it in the new realm only after verifying the approved email there.
-      invited.clerkRealm === identityRealm
-        ? isNull(accessUsersTable.clerkUserId)
-        : eq(accessUsersTable.clerkRealm, invited.clerkRealm),
-    )).returning();
-    if (claimed) user = claimed;
-    else [user] = await db.select().from(accessUsersTable).where(and(
-      eq(accessUsersTable.clerkUserId, auth.userId), eq(accessUsersTable.clerkRealm, identityRealm),
-    ));
-  }
-  if (!user || user.status !== "active" || !permissionsFor(user.role).viewReports) {
-    res.status(403).json({ error: "Your workspace access is disabled or not approved. Contact the administrator.", code: "access_denied" }); return;
   }
   res.locals.accessUser = user;
+  next();
+};
+
+export const requireAccess: RequestHandler = (_req, res, next) => {
+  const user = currentAccessUser(res);
+  if (user?.status === "pending" || user?.status === "invited") {
+    res.status(403).json({ error: "Your account is awaiting administrator approval and role assignment.", code: "pending_approval" }); return;
+  }
+  if (user?.status === "disabled") {
+    res.status(403).json({ error: "Your access has been disabled by the administrator.", code: "access_disabled" }); return;
+  }
+  if (user?.status === "deleted") {
+    res.status(403).json({ error: "Your workspace access was removed. Submit a new access request to apply again.", code: "access_removed" }); return;
+  }
+  if (!user || user.status !== "active" || !permissionsFor(user.role).viewReports) {
+    res.status(403).json({ error: "Access is not approved for this account.", code: "access_denied" }); return;
+  }
   next();
 };
 
 export function requirePermission(permission: Permission): RequestHandler {
   return (_req, res, next) => {
     const user = currentAccessUser(res);
-    if (!user || !permissionsFor(user.role)[permission]) {
+    if (!user || user.status !== "active" || !permissionsFor(user.role)[permission]) {
       res.status(403).json({ error: "Your role does not permit this action.", code: "permission_denied" }); return;
     }
     next();

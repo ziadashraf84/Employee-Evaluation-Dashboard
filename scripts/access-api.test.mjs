@@ -19,9 +19,9 @@ async function role(value) {
   await pool.query("UPDATE access_users SET role=$1 WHERE email=$2 AND is_owner=false", [value, auth.email]);
 }
 try {
-  // Exercise the same verified-email claim path as a reserved owner/invitee,
-  // without impersonating or changing the real owner's account.
-  await pool.query("UPDATE access_users SET clerk_user_id=NULL,status='invited' WHERE email=$1 AND is_owner=false", [auth.email]);
+  // Resolve an existing approved grant by verified email without changing
+  // the real owner's account. New registrations are tested separately.
+  await pool.query("UPDATE access_users SET clerk_user_id=NULL,status='active' WHERE email=$1 AND is_owner=false", [auth.email]);
   const claimed = await request("/access/me");
   assert.equal(claimed.user.status, "active");
   const persisted = await pool.query("SELECT clerk_user_id FROM access_users WHERE email=$1", [auth.email]);
@@ -68,12 +68,12 @@ try {
   await pool.query("UPDATE access_users SET status='disabled' WHERE email=$1 AND is_owner=false", [auth.email]);
   await request("/report", { expected: 403 });
   await request("/access/me", { expected: 403 });
-  // A verified identity without a grant is still denied.
+  // A verified identity without a grant becomes pending, never auto-approved.
   await pool.query("DELETE FROM access_users WHERE email=$1 AND is_owner=false", [auth.email]);
   await request("/access/me", { expected: 403 });
   const anonymous = await fetch("http://localhost:80/api/report");
   assert.equal(anonymous.status, 401);
-  console.log("PASS: verified-email claim, environment-specific identity resolution, editor/evaluator/viewer permissions, evaluator save/update, cross-origin denial, immediate disable, uninvited and anonymous denial.");
+  console.log("PASS: approved identity resolution, editor/evaluator/viewer permissions, evaluator save/update, cross-origin denial, immediate disable, pending-registration and anonymous denial.");
 } finally {
   if (employeeId) await pool.query("DELETE FROM employees WHERE id=$1", [employeeId]);
   await pool.end();

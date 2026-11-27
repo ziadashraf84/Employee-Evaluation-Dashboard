@@ -6,10 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export * from './accessInvitationInput';
-export * from './accessInvitationResult';
-export * from './accessInvitationResultDelivery';
 export * from './accessPermissions';
+export * from './accessRequestResult';
+export * from './accessRequestResultStatus';
 export * from './accessRole';
 export * from './accessUser';
 export * from './accessUserStatus';

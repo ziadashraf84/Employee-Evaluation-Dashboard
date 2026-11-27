@@ -33,5 +33,5 @@ export const ROLE_DESCRIPTION: Record<'editor' | 'evaluator' | 'viewer', string>
 };
 
 export const STATUS_LABEL: Record<AccessUser['status'], string> = {
-  invited: 'Pending', active: 'Active', disabled: 'Disabled',
+  pending: 'Pending approval', invited: 'Awaiting registration', active: 'Active', disabled: 'Disabled',
 };

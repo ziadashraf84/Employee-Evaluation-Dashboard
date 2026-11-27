@@ -2,7 +2,7 @@ import { pgTable, serial, text, boolean, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 
 export type AppRole = "admin" | "editor" | "evaluator" | "viewer";
-export type AccessStatus = "invited" | "active" | "disabled";
+export type AccessStatus = "pending" | "invited" | "active" | "disabled" | "deleted";
 
 // These rows authorize access; a Clerk account by itself never grants app access.
 export const accessUsersTable = pgTable("access_users", {
@@ -12,7 +12,7 @@ export const accessUsersTable = pgTable("access_users", {
   clerkUserId: text("clerk_user_id").unique(),
   clerkRealm: text("clerk_realm").notNull().default("development"),
   role: text("role").$type<AppRole>().notNull(),
-  status: text("status").$type<AccessStatus>().notNull().default("invited"),
+  status: text("status").$type<AccessStatus>().notNull().default("pending"),
   isOwner: boolean("is_owner").notNull().default(false),
   clerkInvitationId: text("clerk_invitation_id"),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).defaultNow().notNull(),

@@ -1,9 +1,13 @@
 import type { ReactNode } from 'react';
 import { Link } from 'wouter';
 import { useClerk, useUser } from '@clerk/react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useRequestAccess, getGetCurrentAccessQueryKey } from '@workspace/api-client-react';
 import { Archive, BarChart3, KeyRound, Lock, LogOut, RotateCw, ShieldCheck, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useToast } from '@/hooks/use-toast';
+import { errMsg } from '@/lib/perf';
 
 export const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 
@@ -43,7 +47,7 @@ export function LandingPage() {
           </h1>
           <p className="text-muted-foreground mt-5 max-w-lg text-[15px] leading-relaxed">
             Ada is the evaluation ledger supervisors keep for their teams: daily scores, monthly reports and a read-only archive.
-            Access is by invitation. Sign in with the email address your administrator invited.
+            Create an account and verify your email, then wait for your administrator to approve access and assign your role.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href="/sign-in" className="inline-flex items-center gap-2 rounded-md bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold hover:opacity-90" data-testid="link-sign-in">
@@ -53,14 +57,14 @@ export function LandingPage() {
               Create account
             </Link>
           </div>
-          <p className="text-[12px] text-muted-foreground mt-4">Creating an account does not grant access to data. Only invited emails can open the ledger.</p>
+          <p className="text-[12px] text-muted-foreground mt-4">Registration is open to everyone. Your account stays pending until an administrator approves it.</p>
         </div>
         <div className="rise rounded-xl border bg-card p-5 space-y-3" style={{ animationDelay: '120ms' }}>
           {[
             { icon: BarChart3, t: 'Monthly reports', d: 'Scores, tasks and tickets per employee, ready to print or export.' },
             { icon: Archive, t: 'Read-only archive', d: 'Past days are locked. Nobody rewrites history, including admins.' },
             { icon: Users, t: 'Roles that fit the floor', d: 'Editors manage the roster, evaluators record today, viewers read.' },
-            { icon: ShieldCheck, t: 'Controlled access', d: 'Administrators invite people by email and can revoke access at any time.' },
+            { icon: ShieldCheck, t: 'Administrator approval', d: 'Verify your email first. Only administrators can activate accounts and assign roles.' },
           ].map((f) => (
             <div key={f.t} className="flex gap-3 rounded-lg border bg-background/60 p-3">
               <span className="grid place-items-center size-9 shrink-0 rounded-md bg-sidebar text-sidebar-primary"><f.icon className="size-4" /></span>
@@ -97,16 +101,27 @@ export function AuthLoading() {
   );
 }
 
-export type RestrictedReason = 'unknown' | 'invited' | 'disabled' | 'error';
+export type RestrictedReason = 'unknown' | 'pending' | 'unverified' | 'disabled' | 'removed' | 'error';
 
 export function AccessRestricted({ reason, onRetry, retrying }: { reason: RestrictedReason; onRetry: () => void; retrying?: boolean }) {
   const { signOut } = useClerk();
   const { user } = useUser();
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const request = useRequestAccess({ mutation: {
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: getGetCurrentAccessQueryKey() });
+      toast({ title: 'Request submitted', description: r.message });
+    },
+    onError: (e) => toast({ title: 'Could not submit request', description: errMsg(e), variant: 'destructive' }),
+  } });
   const email = user?.primaryEmailAddress?.emailAddress;
   const copy: Record<RestrictedReason, { t: string; d: string }> = {
-    unknown: { t: 'This account has not been invited', d: 'You are signed in, but this email address is not on the access list. Contact your Ada administrator and ask them to invite this exact email address.' },
-    invited: { t: 'Invitation not yet confirmed', d: 'Your invitation exists, but this account is not verified for it yet. Sign in with the invited email address and verify it, then try again. If the problem continues, contact your administrator.' },
+    unknown: { t: 'Access requires administrator approval', d: 'Your account does not currently have approved access. Contact your Ada administrator if this continues.' },
+    pending: { t: 'Awaiting administrator approval', d: 'Your verified account is registered and awaiting review. An administrator must activate it and assign a role. You cannot view employee data, reports or statistics until then. This page checks your approval status automatically.' },
+    unverified: { t: 'Verify your email address', d: 'Complete email verification in your account registration before requesting access, then try again.' },
     disabled: { t: 'Access has been disabled', d: 'An administrator has turned off access for this account. Contact your administrator if you believe this is a mistake.' },
+    removed: { t: 'Your workspace access was removed', d: 'You no longer have access to this workspace. You may submit a new request, but an administrator must approve it and assign a role again. Signing in alone does not restore access.' },
     error: { t: 'Access could not be confirmed', d: 'Ada could not verify your permissions right now. No data is shown until access is confirmed. Try again in a moment.' },
   };
   const c = copy[reason];
@@ -119,7 +134,8 @@ export function AccessRestricted({ reason, onRetry, retrying }: { reason: Restri
         <p className="text-sm text-muted-foreground mt-2 leading-relaxed">{c.d}</p>
         {email && <p className="text-[12.5px] mt-3">Signed in as <span className="num" data-testid="text-restricted-email">{email}</span></p>}
         <div className="mt-6 flex flex-wrap gap-2">
-          <Button onClick={onRetry} disabled={retrying} data-testid="button-retry-access"><RotateCw className={retrying ? 'size-4 animate-spin' : 'size-4'} /> Try again</Button>
+          {reason === 'removed' && <Button onClick={() => request.mutate()} disabled={request.isPending} data-testid="button-request-access">{request.isPending ? 'Submitting…' : 'Request access again'}</Button>}
+          <Button onClick={onRetry} disabled={retrying} data-testid="button-retry-access"><RotateCw className={retrying ? 'size-4 animate-spin' : 'size-4'} /> {reason === 'pending' ? 'Check approval' : 'Try again'}</Button>
           <Button variant="outline" onClick={() => signOut({ redirectUrl: basePath || '/' })} data-testid="button-restricted-sign-out"><LogOut className="size-4" /> Sign out</Button>
         </div>
       </div>
