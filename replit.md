@@ -34,19 +34,23 @@ English LTR interface with employee/shift management and saved custom roster ord
 
 ## Authentication and access
 
-Replit-managed Clerk verifies identity; PostgreSQL access grants enforce permissions on every API request. A Clerk account alone does not grant access. Admin manages invitations, roles and access status; editor manages business data; evaluator enters/updates today's evaluations; viewer reads only. All approved roles can print, download and share reports. History is read-only for every role.
+Replit-managed Clerk verifies identity; PostgreSQL access grants enforce permissions on every API request. Registration is open: the first signed-in request with a verified primary email creates an idempotent `pending` request, never active access. A dormant viewer role on a pending row grants no permissions. Only an admin can activate the account, and activation must include an explicit editor/evaluator/viewer role. Assigning a role alone does not activate it. Existing active accounts keep their approvals. Editor manages business data; evaluator enters/updates today's evaluations; viewer reads only. All approved roles can print, download and share reports. History is read-only for every role.
 
 `APP_OWNER_EMAIL` is a shared environment setting, not a hardcoded address or Clerk ID. At API startup in both development and production, the idempotent owner seed reserves one owner grant. The owner must create/sign in to their Clerk account and verify the configured primary email to claim it. This avoids automatically verifying an email or assigning a default password. Development and production resolve their own identities independently; copied grants require email verification in the target Clerk realm before rebinding, and disabled grants remain disabled. Existing owner grants are never reset at startup. Users cannot change or disable the owner through the app.
 
-`/` is public, `/sign-in` and `/sign-up` are branded Clerk pages, and `/report` plus all other data pages require approved access. Admin invitations go to `/sign-up`; existing Clerk accounts receive access without another invitation email. Disable denies subsequent data requests immediately; visible permissions refresh within 15 seconds. Clerk keys are managed through the workspace, never copied to source.
+`/` is public, `/sign-in` and `/sign-up` are branded Clerk pages, and `/report` plus all other data pages require approved access. Invitation creation/resending is retired (410); old non-owner invitation grants become pending on verified sign-in, never automatically active. The owner bootstrap remains the sole automatic activation exception. Email verification stays with Clerk. The user explicitly approved retaining the current password-at-signup requirement temporarily; passwordless signup settings were not changed.
+
+Pending users see an approval waiting screen that refreshes every 15 seconds; data APIs deny them server-side. Disable denies subsequent requests immediately and cannot be bypassed through a self-service request. Deleting a user hides their row and retains a `deleted` denial marker so session polling cannot recreate it. Only an explicit `POST /access/request` from that same verified account can return it to pending; a new admin approval and role are still required. Employee data, evaluations and Clerk identities are preserved. Clerk keys are managed through the workspace, never copied to source.
 
 ## Verification
 
 - `node scripts/access-delete-api.test.mjs` — development-only deletion checks: admin-only, owner/self protection, pending/active/disabled removal, immediate access loss, retained evaluations, and preserved role/enable controls.
-- `node scripts/access-api.test.mjs` — development-only real-session checks for verified invitation activation, role enforcement, evaluator saves, disabled/uninvited/anonymous denial and cross-origin protection.
+- `node scripts/access-approval-api.test.mjs` — real-session checks for verified open registration, pending-user denial, explicit role approval, retired invitations, disabled/removal protection and deliberate reapplication.
+- `node scripts/access-api.test.mjs` — development-only real-session checks for approved identity resolution, role enforcement, evaluator saves, disabled/pending/anonymous denial and cross-origin protection.
 - `node scripts/performance-api.test.mjs` — development-only authenticated API regression checks; temporary fixtures and Clerk test accounts are cleaned up.
 - `node scripts/performance-browser.test.mjs` — development-only authenticated Chromium checks for English/LTR, full chart names, report/archive/statistics PDFs and mobile overflow. Requires system Chromium, `pdftotext`, development Clerk keys and the running app. Uses a short-lived sign-in ticket, not a default password.
 - Generated verification files live in ignored `generated-artifacts/`.
+- With open registration, close/sign out test browser contexts and remove their Clerk identities before deleting their access rows. Otherwise a still-active `/access/me` poll can recreate a pending fixture during cleanup. Clean up only the exact synthetic identities created by that run.
 
 ## User preferences
 

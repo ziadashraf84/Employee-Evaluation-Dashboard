@@ -25,8 +25,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  AccessInvitationInput,
-  AccessInvitationResult,
+  AccessRequestResult,
   AccessUser,
   AccessUserUpdate,
   CurrentAccess,
@@ -163,6 +162,74 @@ export function useGetCurrentAccess<TData = Awaited<ReturnType<typeof getCurrent
 
 
 
+export const getRequestAccessUrl = () => {
+
+
+
+
+  return `/api/access/request`
+}
+
+export const requestAccess = async ( options?: Parameters<typeof customFetch>[1]): Promise<AccessRequestResult> => {
+
+  return customFetch<AccessRequestResult>(getRequestAccessUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRequestAccessMutationKey = () => ['requestAccess'] as const;
+
+export const getRequestAccessMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestAccess>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestAccess>>, TError,void, TContext> => {
+
+const mutationKey = getRequestAccessMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestAccess>>, void> = () => {
+
+
+          return  requestAccess(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestAccessMutationResult = NonNullable<Awaited<ReturnType<typeof requestAccess>>>
+
+    export type RequestAccessMutationError = ErrorType<void>
+
+
+    export const useRequestAccess = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestAccess>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof requestAccess>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRequestAccessMutationOptions(options), queryClient);
+    }
+
 export const getListAccessUsersUrl = () => {
 
 
@@ -266,28 +333,17 @@ export const getInviteAccessUserUrl = () => {
   return `/api/access/users`
 }
 
-export const inviteAccessUser = async (accessInvitationInput: AccessInvitationInput, options?: Parameters<typeof customFetch>[1]): Promise<AccessInvitationResult> => {
+/**
+ * @deprecated
+ */
+export const inviteAccessUser = async ( options?: Parameters<typeof customFetch>[1]): Promise<unknown> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<AccessInvitationResult>(getInviteAccessUserUrl(),
+  return customFetch<unknown>(getInviteAccessUserUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(accessInvitationInput)
+    method: 'POST'
+
+
   }
 );}
 
@@ -297,9 +353,9 @@ return customFetch<AccessInvitationResult>(getInviteAccessUserUrl(),
 
 export const getInviteAccessUserMutationKey = () => ['inviteAccessUser'] as const;
 
-export const getInviteAccessUserMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof inviteAccessUser>>, TError,InviteAccessUserMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof inviteAccessUser>>, TError,InviteAccessUserMutationVariables, TContext> => {
+export const getInviteAccessUserMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof inviteAccessUser>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof inviteAccessUser>>, TError,void, TContext> => {
 
 const mutationKey = getInviteAccessUserMutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -311,10 +367,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof inviteAccessUser>>, InviteAccessUserMutationVariables> = (props) => {
-          const {data} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof inviteAccessUser>>, void> = () => {
 
-          return  inviteAccessUser(data,requestOptions)
+
+          return  inviteAccessUser(requestOptions)
         }
 
 
@@ -325,16 +381,19 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type InviteAccessUserMutationResult = NonNullable<Awaited<ReturnType<typeof inviteAccessUser>>>
-    export type InviteAccessUserMutationBody = BodyType<AccessInvitationInput>
-    export type InviteAccessUserMutationError = ErrorType<unknown>
-    export type InviteAccessUserMutationVariables = {data: BodyType<AccessInvitationInput>}
 
-    export const useInviteAccessUser = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof inviteAccessUser>>, TError,InviteAccessUserMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+    export type InviteAccessUserMutationError = ErrorType<void>
+
+
+    /**
+ * @deprecated
+ */
+export const useInviteAccessUser = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof inviteAccessUser>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof inviteAccessUser>>,
         TError,
-        InviteAccessUserMutationVariables,
+        void,
         TContext
       > => {
       return useMutation(getInviteAccessUserMutationOptions(options), queryClient);
@@ -499,9 +558,12 @@ export const getResendAccessInvitationUrl = (id: number,) => {
   return `/api/access/users/${id}/resend`
 }
 
-export const resendAccessInvitation = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<AccessInvitationResult> => {
+/**
+ * @deprecated
+ */
+export const resendAccessInvitation = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<unknown> => {
 
-  return customFetch<AccessInvitationResult>(getResendAccessInvitationUrl(id),
+  return customFetch<unknown>(getResendAccessInvitationUrl(id),
   {
     ...options,
     method: 'POST'
@@ -516,7 +578,7 @@ export const resendAccessInvitation = async (id: number, options?: Parameters<ty
 
 export const getResendAccessInvitationMutationKey = () => ['resendAccessInvitation'] as const;
 
-export const getResendAccessInvitationMutationOptions = <TError = ErrorType<unknown>,
+export const getResendAccessInvitationMutationOptions = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendAccessInvitation>>, TError,ResendAccessInvitationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof resendAccessInvitation>>, TError,ResendAccessInvitationMutationVariables, TContext> => {
 
@@ -545,10 +607,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type ResendAccessInvitationMutationResult = NonNullable<Awaited<ReturnType<typeof resendAccessInvitation>>>
 
-    export type ResendAccessInvitationMutationError = ErrorType<unknown>
+    export type ResendAccessInvitationMutationError = ErrorType<void>
     export type ResendAccessInvitationMutationVariables = {id: number}
 
-    export const useResendAccessInvitation = <TError = ErrorType<unknown>,
+    /**
+ * @deprecated
+ */
+export const useResendAccessInvitation = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendAccessInvitation>>, TError,ResendAccessInvitationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof resendAccessInvitation>>,

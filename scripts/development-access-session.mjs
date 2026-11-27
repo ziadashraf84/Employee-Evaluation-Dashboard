@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 const requireApi = createRequire(new URL("../artifacts/api-server/package.json", import.meta.url));
 const requireDb = createRequire(new URL("../lib/db/package.json", import.meta.url));
 
-export async function createDevelopmentAccessSession(role = "admin") {
+export async function createDevelopmentAccessSession(role = "admin", { register = true } = {}) {
   if (process.env.NODE_ENV === "production" || !process.env.CLERK_SECRET_KEY?.startsWith("sk_test_")) {
     throw new Error("These tests require a development Clerk instance. Never run against production.");
   }
@@ -16,8 +16,10 @@ export async function createDevelopmentAccessSession(role = "admin") {
   async function cleanup() {
     try {
       if (identity) {
-        await pool.query("DELETE FROM access_users WHERE email=$1 AND is_owner=false", [email]);
-        await clerkClient.users.deleteUser(identity.id);
+        // Revoke the identity first: otherwise a still-running browser poll can
+        // recreate a pending request between DB cleanup and Clerk cleanup.
+        try { await clerkClient.users.deleteUser(identity.id); }
+        finally { await pool.query("DELETE FROM access_users WHERE email=$1 AND is_owner=false", [email]); }
       }
     } finally { await pool.end(); }
   }
@@ -26,10 +28,12 @@ export async function createDevelopmentAccessSession(role = "admin") {
       emailAddress: [email], firstName: "Regression", lastName: "Fixture",
       skipPasswordRequirement: true,
     });
-    await pool.query(
-      "INSERT INTO access_users(email,name,clerk_user_id,role,status) VALUES($1,'Regression Fixture',$2,$3,'active')",
-      [email, identity.id, role],
-    );
+    if (register) {
+      await pool.query(
+        "INSERT INTO access_users(email,name,clerk_user_id,role,status) VALUES($1,'Regression Fixture',$2,$3,'active')",
+        [email, identity.id, role],
+      );
+    }
     const session = await clerkClient.sessions.createSession({ userId: identity.id });
     const token = await clerkClient.sessions.getToken(session.id, undefined, 600);
     return {

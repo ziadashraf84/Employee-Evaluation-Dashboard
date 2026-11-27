@@ -10,6 +10,7 @@ export type AccessUserStatus = typeof AccessUserStatus[keyof typeof AccessUserSt
 
 
 export const AccessUserStatus = {
+  pending: 'pending',
   invited: 'invited',
   active: 'active',
   disabled: 'disabled',

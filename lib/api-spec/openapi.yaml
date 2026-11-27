@@ -16,12 +16,23 @@ paths:
       operationId: getCurrentAccess
       responses:
         "200":
-          description: Current verified, invited user and permissions
+          description: Current verified, administrator-approved user and permissions
           content:
             application/json:
               schema: { $ref: "#/components/schemas/CurrentAccess" }
         "401": { description: Sign in required }
-        "403": { description: Not invited or access disabled }
+        "403": { description: "Pending approval, access disabled or removed" }
+  /access/request:
+    post:
+      operationId: requestAccess
+      responses:
+        "202":
+          description: Own verified account submitted for administrator approval; no data access granted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessRequestResult" }
+        "401": { description: Sign in required }
+        "403": { description: Unverified email or account disabled by administrator }
   /access/users:
     get:
       operationId: listAccessUsers
@@ -33,17 +44,9 @@ paths:
               schema: { type: array, items: { $ref: "#/components/schemas/AccessUser" } }
     post:
       operationId: inviteAccessUser
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/AccessInvitationInput" }
+      deprecated: true
       responses:
-        "201":
-          description: Access granted and invitation delivery result
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/AccessInvitationResult" }
+        "410": { description: Invitations retired; users register themselves and await administrator approval }
   /access/users/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
@@ -74,12 +77,9 @@ paths:
       - { name: id, in: path, required: true, schema: { type: integer } }
     post:
       operationId: resendAccessInvitation
+      deprecated: true
       responses:
-        "200":
-          description: Invitation delivery result
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/AccessInvitationResult" }
+        "410": { description: Invitations are no longer used }
   /employees/order:
     put:
       operationId: reorderEmployees
@@ -223,7 +223,7 @@ components:
         email: { type: string }
         name: { type: string }
         role: { $ref: "#/components/schemas/AccessRole" }
-        status: { type: string, enum: [invited, active, disabled] }
+        status: { type: string, enum: [pending, invited, active, disabled] }
         isOwner: { type: boolean }
         createdAt: { type: string }
         updatedAt: { type: string }
@@ -243,25 +243,17 @@ components:
       properties:
         user: { $ref: "#/components/schemas/AccessUser" }
         permissions: { $ref: "#/components/schemas/AccessPermissions" }
-    AccessInvitationInput:
+    AccessRequestResult:
       type: object
-      required: [email, name, role]
+      required: [status, message]
       properties:
-        email: { type: string, format: email, maxLength: 254 }
-        name: { type: string, minLength: 1, maxLength: 120 }
-        role: { $ref: "#/components/schemas/AssignableRole" }
+        status: { type: string, enum: [pending, active] }
+        message: { type: string }
     AccessUserUpdate:
       type: object
       properties:
         role: { $ref: "#/components/schemas/AssignableRole" }
         enabled: { type: boolean }
-    AccessInvitationResult:
-      type: object
-      required: [user, delivery, message]
-      properties:
-        user: { $ref: "#/components/schemas/AccessUser" }
-        delivery: { type: string, enum: [email_sent, existing_account] }
-        message: { type: string }
     EmployeeInput:
       type: object
       required: [name, shift]

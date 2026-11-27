@@ -28,6 +28,7 @@ export type AccessUserStatus = typeof AccessUserStatus[keyof typeof AccessUserSt
 
 
 export const AccessUserStatus = {
+  pending: 'pending',
   invited: 'invited',
   active: 'active',
   disabled: 'disabled',
@@ -58,34 +59,22 @@ export interface CurrentAccess {
   permissions: AccessPermissions;
 }
 
-export interface AccessInvitationInput {
-  /** @maxLength 254 */
-  email: string;
-  /**
-     * @minLength 1
-     * @maxLength 120
-     */
-  name: string;
-  role: AssignableRole;
+export type AccessRequestResultStatus = typeof AccessRequestResultStatus[keyof typeof AccessRequestResultStatus];
+
+
+export const AccessRequestResultStatus = {
+  pending: 'pending',
+  active: 'active',
+} as const;
+
+export interface AccessRequestResult {
+  status: AccessRequestResultStatus;
+  message: string;
 }
 
 export interface AccessUserUpdate {
   role?: AssignableRole;
   enabled?: boolean;
-}
-
-export type AccessInvitationResultDelivery = typeof AccessInvitationResultDelivery[keyof typeof AccessInvitationResultDelivery];
-
-
-export const AccessInvitationResultDelivery = {
-  email_sent: 'email_sent',
-  existing_account: 'existing_account',
-} as const;
-
-export interface AccessInvitationResult {
-  user: AccessUser;
-  delivery: AccessInvitationResultDelivery;
-  message: string;
 }
 
 export type EmployeeInputShift = typeof EmployeeInputShift[keyof typeof EmployeeInputShift];

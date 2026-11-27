@@ -59,12 +59,15 @@ try {
   const kept = await pool.query("SELECT e.score FROM evaluations e JOIN employees p ON p.id=e.employee_id WHERE e.id=$1 AND p.id=$2", [evaluation.id, employeeId]);
   assert.equal(kept.rows[0].score, 100, "Deleting a user preserves their recorded evaluations and employee data");
 
-  // The sign-in identity is deliberately preserved and can be re-invited.
-  const reinvited = await request("/access/users", "POST", { email: target.email, name: "Reinvited fixture", role: "viewer" }, 201);
-  assert.equal(reinvited.delivery, "existing_account");
+  // The identity is preserved, but returning requires a new explicit request
+  // and administrator approval; automatic session polling cannot restore it.
+  const requested = await request("/access/request", "POST", undefined, 202, target);
+  assert.equal(requested.status, "pending");
+  await request("/access/me", "GET", undefined, 403, target);
+  await request(`/access/users/${user.user.id}`, "PATCH", { enabled: true, role: "viewer" });
   await request("/access/me", "GET", undefined, 200, target);
-  await request(`/access/users/${reinvited.user.id}`, "DELETE", undefined, 204);
-  console.log("PASS: admin deletion for active/pending/disabled users; role restrictions; owner/self protection; immediate access loss; unchanged evaluations; role/enable controls; re-invitation.");
+  await request(`/access/users/${user.user.id}`, "DELETE", undefined, 204);
+  console.log("PASS: admin deletion for active/pending/disabled users; role restrictions; owner/self protection; immediate access loss; unchanged evaluations; role/enable controls; explicit reapplication and approval.");
 } finally {
   try {
     if (pool) {

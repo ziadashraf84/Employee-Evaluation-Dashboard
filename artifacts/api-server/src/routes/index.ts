@@ -2,11 +2,14 @@ import { Router, type IRouter } from "express";
 import healthRouter from "./health";
 import performanceRouter from "./performance";
 import accessRouter from "./access";
-import { requireAccess } from "../middlewares/access";
+import { requireAccess, requireIdentity } from "../middlewares/access";
+import accessRequestRouter from "./access-request";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(requireIdentity);
+router.use(accessRequestRouter);
 router.use(requireAccess);
 router.use(accessRouter);
 router.use(performanceRouter);

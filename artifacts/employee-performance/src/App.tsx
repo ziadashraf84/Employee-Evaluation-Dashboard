@@ -16,7 +16,7 @@ import UsersPage from '@/pages/users';
 import { AppShell } from '@/components/app-shell';
 import { AccessRestricted, AuthCenter, AuthLoading, LandingPage, type RestrictedReason } from '@/components/auth-screens';
 import { AccessProvider, useAccess } from '@/hooks/use-access';
-import { Redirect, Route, Switch, useLocation, useSearch, Router as WouterRouter } from 'wouter';
+import { Redirect, Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
 
 const clerkPubKey = publishableKeyFromHost(
   window.location.hostname,
@@ -97,15 +97,11 @@ function SignInPage() {
 }
 
 function SignUpPage() {
-  // Clerk reads invitation tickets (__clerk_ticket) from the URL automatically.
-  const hasTicket = new URLSearchParams(useSearch()).has('__clerk_ticket');
   return (
     <AuthCenter>
       <div className="flex flex-col items-center gap-4 w-full">
         <p className="w-[440px] max-w-full rounded-lg border bg-accent/60 px-4 py-3 text-[12.5px] text-accent-foreground" data-testid="text-signup-notice">
-          {hasTicket
-            ? 'You are accepting an invitation. Complete sign up with the invited email address.'
-            : 'Anyone can create an account, but only emails invited by an administrator can open the ledger. If you were not invited, contact your Ada administrator.'}
+          Create your account and verify your email. Registration currently requires a password. Your account will remain pending until an administrator activates it and assigns your role.
         </p>
         <SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} />
       </div>
@@ -143,9 +139,11 @@ function errReason(e: unknown): RestrictedReason {
   const s = errStatus(e);
   if (s !== 401 && s !== 403) return 'error';
   const data = (e as { data?: unknown }).data;
-  const text = JSON.stringify(data ?? '').toLowerCase();
-  if (text.includes('disabled')) return 'disabled';
-  if (text.includes('invit') || text.includes('verif')) return 'invited';
+  const code = data && typeof data === 'object' && 'code' in data ? data.code : undefined;
+  if (code === 'pending_approval') return 'pending';
+  if (code === 'access_disabled') return 'disabled';
+  if (code === 'access_removed') return 'removed';
+  if (code === 'email_unverified') return 'unverified';
   return 'unknown';
 }
 
@@ -172,7 +170,7 @@ function AccessGate({ children }: { children: ReactNode }) {
   if (me.isError) return <AccessRestricted reason={errReason(me.error)} onRetry={() => me.refetch()} retrying={me.isFetching} />;
   if (me.isLoading || !me.data) return <AuthLoading />;
   if (me.data.user.status !== 'active') {
-    return <AccessRestricted reason={me.data.user.status === 'disabled' ? 'disabled' : 'invited'} onRetry={() => me.refetch()} retrying={me.isFetching} />;
+    return <AccessRestricted reason={me.data.user.status === 'disabled' ? 'disabled' : 'pending'} onRetry={() => me.refetch()} retrying={me.isFetching} />;
   }
   return <AccessProvider value={me.data}>{children}</AccessProvider>;
 }
@@ -232,13 +230,13 @@ function ClerkProviderWithRoutes() {
         signIn: {
           start: {
             title: 'Sign in to Ada',
-            subtitle: 'Use the email address your administrator invited',
+            subtitle: 'Use your registered email address',
           },
         },
         signUp: {
           start: {
             title: 'Create your Ada account',
-            subtitle: 'Data access is granted by invitation only',
+            subtitle: 'Verify your email, then wait for administrator approval',
           },
         },
       }}
