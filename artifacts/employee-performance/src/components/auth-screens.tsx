@@ -1,13 +1,9 @@
 import type { ReactNode } from 'react';
 import { Link } from 'wouter';
 import { useClerk, useUser } from '@clerk/react';
-import { useQueryClient } from '@tanstack/react-query';
-import { useRequestAccess, getGetCurrentAccessQueryKey } from '@workspace/api-client-react';
 import { Archive, BarChart3, KeyRound, Lock, LogOut, RotateCw, ShieldCheck, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useToast } from '@/hooks/use-toast';
-import { errMsg } from '@/lib/perf';
 
 export const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 
@@ -101,27 +97,19 @@ export function AuthLoading() {
   );
 }
 
-export type RestrictedReason = 'unknown' | 'pending' | 'unverified' | 'disabled' | 'removed' | 'error';
+export type RestrictedReason = 'unknown' | 'pending' | 'unverified' | 'disabled' | 'removed' | 'session' | 'error';
 
 export function AccessRestricted({ reason, onRetry, retrying }: { reason: RestrictedReason; onRetry: () => void; retrying?: boolean }) {
   const { signOut } = useClerk();
   const { user } = useUser();
-  const qc = useQueryClient();
-  const { toast } = useToast();
-  const request = useRequestAccess({ mutation: {
-    onSuccess: (r) => {
-      qc.invalidateQueries({ queryKey: getGetCurrentAccessQueryKey() });
-      toast({ title: 'Request submitted', description: r.message });
-    },
-    onError: (e) => toast({ title: 'Could not submit request', description: errMsg(e), variant: 'destructive' }),
-  } });
   const email = user?.primaryEmailAddress?.emailAddress;
   const copy: Record<RestrictedReason, { t: string; d: string }> = {
     unknown: { t: 'Access requires administrator approval', d: 'Your account does not currently have approved access. Contact your Ada administrator if this continues.' },
     pending: { t: 'Awaiting administrator approval', d: 'Your verified account is registered and awaiting review. An administrator must activate it and assign a role. You cannot view employee data, reports or statistics until then. This page checks your approval status automatically.' },
     unverified: { t: 'Verify your email address', d: 'Complete email verification in your account registration before requesting access, then try again.' },
     disabled: { t: 'Access has been disabled', d: 'An administrator has turned off access for this account. Contact your administrator if you believe this is a mistake.' },
-    removed: { t: 'Your workspace access was removed', d: 'You no longer have access to this workspace. You may submit a new request, but an administrator must approve it and assign a role again. Signing in alone does not restore access.' },
+    removed: { t: 'Your account has been removed', d: 'Your account was removed or is pending permanent deletion. Sign out. Once deletion is complete you may create a new account with the same email; it must verify its email and await administrator approval. Contact your administrator if deletion is still incomplete.' },
+    session: { t: 'Your session has ended', d: 'Sign out, then sign in again. If an administrator permanently deleted your account, you will need to create a new account and wait for approval.' },
     error: { t: 'Access could not be confirmed', d: 'Ada could not verify your permissions right now. No data is shown until access is confirmed. Try again in a moment.' },
   };
   const c = copy[reason];
@@ -134,7 +122,6 @@ export function AccessRestricted({ reason, onRetry, retrying }: { reason: Restri
         <p className="text-sm text-muted-foreground mt-2 leading-relaxed">{c.d}</p>
         {email && <p className="text-[12.5px] mt-3">Signed in as <span className="num" data-testid="text-restricted-email">{email}</span></p>}
         <div className="mt-6 flex flex-wrap gap-2">
-          {reason === 'removed' && <Button onClick={() => request.mutate()} disabled={request.isPending} data-testid="button-request-access">{request.isPending ? 'Submitting…' : 'Request access again'}</Button>}
           <Button onClick={onRetry} disabled={retrying} data-testid="button-retry-access"><RotateCw className={retrying ? 'size-4 animate-spin' : 'size-4'} /> {reason === 'pending' ? 'Check approval' : 'Try again'}</Button>
           <Button variant="outline" onClick={() => signOut({ redirectUrl: basePath || '/' })} data-testid="button-restricted-sign-out"><LogOut className="size-4" /> Sign out</Button>
         </div>

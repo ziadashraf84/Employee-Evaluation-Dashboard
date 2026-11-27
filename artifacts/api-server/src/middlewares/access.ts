@@ -4,6 +4,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db, accessUsersTable, type AccessUserRow } from "@workspace/db";
 import { getClerkProxyHost } from "./clerkProxyMiddleware";
 import { permissionsFor, type Permission } from "../lib/access-policy";
+import { isClerkNotFound } from "../lib/clerk-errors";
 
 export const currentAccessUser = (res: Response) => res.locals.accessUser as AccessUserRow;
 export const identityRealm = process.env.NODE_ENV === "production" ? "production" : "development";
@@ -31,16 +32,19 @@ export const requireIdentity: RequestHandler = async (req, res, next) => {
   ));
   let user: AccessUserRow | undefined = initial;
   if (!user || user.status === "invited") {
-    // Clerk verifies the session. Fetch the account server-side instead of
-    // trusting email, role or identity passed in a request body or browser cache.
-    const identity = await clerkClient.users.getUser(auth.userId);
-    const primary = identity.emailAddresses.find(e => e.id === identity.primaryEmailAddressId);
-    if (!primary || primary.verification?.status !== "verified") {
-      res.status(403).json({ error: "Verify your sign-in email before accessing this workspace.", code: "email_unverified" }); return;
-    }
-    const email = primary.emailAddress.trim().toLowerCase();
-    user = await db.transaction(async (tx) => {
+    const resolved = await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(884823)`);
+      // Verify inside the same lock as deletion. A cached session/JWT must not
+      // recreate a deleted identity using a provider lookup made before delete.
+      let identity: Awaited<ReturnType<typeof clerkClient.users.getUser>>;
+      try { identity = await clerkClient.users.getUser(auth.userId); }
+      catch (error) {
+        if (isClerkNotFound(error)) return { kind: "missing" as const };
+        throw error;
+      }
+      const primary = identity.emailAddresses.find(e => e.id === identity.primaryEmailAddressId);
+      if (!primary || primary.verification?.status !== "verified") return { kind: "unverified" as const };
+      const email = primary.emailAddress.trim().toLowerCase();
       const [existing] = await tx.select().from(accessUsersTable).where(eq(accessUsersTable.email, email));
       if (!existing) {
         const name = [identity.firstName, identity.lastName].filter(Boolean).join(" ").trim() || identity.username || email.split("@")[0];
@@ -48,9 +52,9 @@ export const requireIdentity: RequestHandler = async (req, res, next) => {
           email, name: name.slice(0, 120), clerkUserId: auth.userId,
           clerkRealm: identityRealm, role: "viewer", status: "pending",
         }).returning();
-        return created;
+        return { kind: "user" as const, user: created };
       }
-      if (existing.clerkRealm === identityRealm && existing.clerkUserId && existing.clerkUserId !== auth.userId) return undefined;
+      if (existing.clerkRealm === identityRealm && existing.clerkUserId && existing.clerkUserId !== auth.userId) return { kind: "conflict" as const };
       // Preserve approved/disabled/removed states across environments. Only the
       // server-reserved owner can activate automatically after verified sign-in.
       const status = existing.status === "invited" ? (existing.isOwner ? "active" : "pending") : existing.status;
@@ -58,11 +62,18 @@ export const requireIdentity: RequestHandler = async (req, res, next) => {
         clerkUserId: auth.userId, clerkRealm: identityRealm, status,
         updatedAt: new Date().toISOString(),
       }).where(eq(accessUsersTable.id, existing.id)).returning();
-      return bound;
+      return { kind: "user" as const, user: bound };
     });
-    if (!user) {
+    if (resolved.kind === "missing") {
+      res.status(401).json({ error: "This sign-in account no longer exists. Sign out before creating a new account.", code: "identity_removed" }); return;
+    }
+    if (resolved.kind === "unverified") {
+      res.status(403).json({ error: "Verify your sign-in email before accessing this workspace.", code: "email_unverified" }); return;
+    }
+    if (resolved.kind === "conflict") {
       res.status(403).json({ error: "This email is already linked to a different account. Contact the administrator.", code: "access_denied" }); return;
     }
+    user = resolved.user;
   }
   res.locals.accessUser = user;
   next();
@@ -77,7 +88,7 @@ export const requireAccess: RequestHandler = (_req, res, next) => {
     res.status(403).json({ error: "Your access has been disabled by the administrator.", code: "access_disabled" }); return;
   }
   if (user?.status === "deleted") {
-    res.status(403).json({ error: "Your workspace access was removed. Submit a new access request to apply again.", code: "access_removed" }); return;
+    res.status(403).json({ error: "Your account is pending permanent deletion. Only the administrator can complete it.", code: "access_removed" }); return;
   }
   if (!user || user.status !== "active" || !permissionsFor(user.role).viewReports) {
     res.status(403).json({ error: "Access is not approved for this account.", code: "access_denied" }); return;

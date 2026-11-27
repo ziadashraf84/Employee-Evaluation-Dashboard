@@ -5,7 +5,8 @@ import { randomUUID } from "node:crypto";
 import { createDevelopmentAccessSession } from "./development-access-session.mjs";
 const require = createRequire(new URL("../lib/db/package.json", import.meta.url));
 const { Pool } = require("pg");
-let admin, target, pool, employeeId;
+const { clerkClient } = createRequire(new URL("../artifacts/api-server/package.json", import.meta.url))("@clerk/express");
+let admin, target, replacement, legacy, foreign, pool, employeeId;
 const fixtures = [];
 
 async function request(path, method = "GET", body, expected = 200, session = admin) {
@@ -52,22 +53,48 @@ try {
     await request(`/access/users/${id}`, "DELETE", undefined, 204);
     await request(`/access/users/${id}`, "DELETE", undefined, 404);
   }
-  await request("/access/me", "GET", undefined, 403, target);
-  await request("/report", "GET", undefined, 403, target);
+  await request("/access/me", "GET", undefined, 401, target);
+  await request("/report", "GET", undefined, 401, target);
   const list = await request("/access/users");
   assert.ok(!list.some(u => [fixtures[0], fixtures[1], user.user.id].includes(u.id)));
   const kept = await pool.query("SELECT e.score FROM evaluations e JOIN employees p ON p.id=e.employee_id WHERE e.id=$1 AND p.id=$2", [evaluation.id, employeeId]);
   assert.equal(kept.rows[0].score, 100, "Deleting a user preserves their recorded evaluations and employee data");
+  assert.equal((await pool.query("SELECT count(*)::int AS n FROM access_users WHERE email=$1", [target.email])).rows[0].n, 0);
+  await assert.rejects(() => clerkClient.users.getUser(target.userId), e => e.status === 404);
+  await Promise.all([1, 2, 3].map(() => request("/access/me", "GET", undefined, 401, target)));
+  await request("/access/request", "POST", {}, 401, target);
+  assert.equal((await pool.query("SELECT count(*)::int AS n FROM access_users WHERE email=$1", [target.email])).rows[0].n, 0, "Old session polling must not recreate a deleted grant");
 
-  // The identity is preserved, but returning requires a new explicit request
-  // and administrator approval; automatic session polling cannot restore it.
-  const requested = await request("/access/request", "POST", undefined, 202, target);
-  assert.equal(requested.status, "pending");
-  await request("/access/me", "GET", undefined, 403, target);
-  await request(`/access/users/${user.user.id}`, "PATCH", { enabled: true, role: "viewer" });
-  await request("/access/me", "GET", undefined, 200, target);
-  await request(`/access/users/${user.user.id}`, "DELETE", undefined, 204);
-  console.log("PASS: admin deletion for active/pending/disabled users; role restrictions; owner/self protection; immediate access loss; unchanged evaluations; role/enable controls; explicit reapplication and approval.");
+  // This fails at Clerk creation if the email is still reserved by the old user.
+  replacement = await createDevelopmentAccessSession("viewer", { register: false, reuseEmail: target.email });
+  assert.notEqual(replacement.userId, target.userId);
+  await request("/access/me", "GET", undefined, 403, replacement);
+  const fresh = (await pool.query("SELECT id,status,role FROM access_users WHERE email=$1", [target.email])).rows[0];
+  assert.notEqual(fresh.id, user.user.id);
+  assert.equal(fresh.status, "pending");
+  assert.equal(fresh.role, "viewer");
+  await request("/access/me", "GET", undefined, 401, target);
+  await request(`/access/users/${fresh.id}`, "PATCH", { enabled: true, role: "viewer" });
+  await request("/access/me", "GET", undefined, 200, replacement);
+  await request(`/access/users/${fresh.id}`, "DELETE", undefined, 204);
+
+  // Recover a previously hidden soft-deleted record; self-reapplication cannot
+  // restore it, and the administrator can now retry permanent deletion.
+  legacy = await createDevelopmentAccessSession("viewer");
+  await pool.query("UPDATE access_users SET status='deleted' WHERE email=$1", [legacy.email]);
+  const legacyRow = (await request("/access/users")).find(u => u.email === legacy.email);
+  assert.equal(legacyRow.status, "deleted");
+  await request("/access/request", "POST", {}, 403, legacy);
+  await request(`/access/users/${legacyRow.id}`, "DELETE", undefined, 204);
+  await assert.rejects(() => clerkClient.users.getUser(legacy.userId), e => e.status === 404);
+  assert.equal((await pool.query("SELECT count(*)::int AS n FROM access_users WHERE email=$1", [legacy.email])).rows[0].n, 0);
+
+  // A copied foreign-realm ID is never sent for deletion to this environment.
+  foreign = await createDevelopmentAccessSession("viewer");
+  const foreignRow = (await pool.query("UPDATE access_users SET clerk_realm='production',clerk_user_id=$2 WHERE email=$1 RETURNING id", [foreign.email, `user_foreign_${randomUUID()}`])).rows[0];
+  await request(`/access/users/${foreignRow.id}`, "DELETE", undefined, 204);
+  await assert.rejects(() => clerkClient.users.getUser(foreign.userId), e => e.status === 404);
+  console.log("PASS: permanent database AND Clerk deletion; same-email registration; stale-session denial; fresh approval; legacy retry; realm isolation; owner/self protection; retained employees and evaluations; unchanged role/disable controls.");
 } finally {
   try {
     if (pool) {
@@ -76,6 +103,12 @@ try {
       await pool.end();
     }
   } finally {
-    try { await target?.cleanup(); } finally { await admin?.cleanup(); }
+    try { await foreign?.cleanup(); } finally {
+      try { await legacy?.cleanup(); } finally {
+        try { await replacement?.cleanup(); } finally {
+          try { await target?.cleanup(); } finally { await admin?.cleanup(); }
+        }
+      }
+    }
   }
 }

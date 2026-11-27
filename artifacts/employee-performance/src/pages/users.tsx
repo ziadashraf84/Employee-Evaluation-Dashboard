@@ -34,7 +34,7 @@ export default function UsersPage() {
     qc.invalidateQueries({ queryKey: getGetCurrentAccessQueryKey() });
   };
   const update = useUpdateAccessUser({ mutation: { onSuccess: refresh } });
-  const remove = useDeleteAccessUser({ mutation: { onSuccess: refresh } });
+  const remove = useDeleteAccessUser({ mutation: { onSettled: refresh } });
 
   const [approvalRole, setApprovalRole] = useState<AssignableRole | ''>('');
   const [filter, setFilter] = useState('all');
@@ -53,7 +53,7 @@ export default function UsersPage() {
       remove.mutate({ id: p.user.id }, {
         onSuccess: () => {
           setPending(null);
-          toast({ title: 'User deleted', description: `${p.user.name} no longer has workspace access. Employee records and evaluations are kept.` });
+          toast({ title: 'User permanently deleted', description: `${p.user.name}'s account and sign-in identity were deleted. The email can be used again. Employee records and evaluations are kept.` });
         },
         onError: (err) => toast({ title: 'Could not delete user', description: errMsg(err), variant: 'destructive' }),
       });
@@ -86,7 +86,7 @@ export default function UsersPage() {
             <p className="text-sm text-muted-foreground">Users register from the home page. No invitation emails are needed.</p></div>
         </div>
         <select aria-label="Filter users by status" data-testid="select-user-status" value={filter} onChange={e => setFilter(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm">
-          <option value="all">All users</option><option value="pending">Pending approval</option><option value="active">Active</option><option value="disabled">Disabled</option><option value="invited">Awaiting registration</option>
+          <option value="all">All users</option><option value="pending">Pending approval</option><option value="active">Active</option><option value="disabled">Disabled</option><option value="invited">Awaiting registration</option><option value="deleted">Deletion incomplete</option>
         </select>
       </div>
 
@@ -130,6 +130,8 @@ export default function UsersPage() {
                         <td className="px-2 py-2 text-center">
                           {locked ? (
                             <span className="inline-flex items-center gap-1 text-[12.5px] font-semibold" data-testid={`text-role-${u.id}`}><Lock className="size-3.5" /> {u.isOwner ? 'Owner' : ROLE_LABEL[u.role]}</span>
+                          ) : u.status === 'deleted' ? (
+                            <span className="text-xs text-destructive">Access blocked</span>
                           ) : u.status === 'pending' || u.status === 'invited' ? (
                             <span className="text-xs text-muted-foreground" data-testid={`text-role-${u.id}`}>Assigned on approval</span>
                           ) : (
@@ -155,7 +157,7 @@ export default function UsersPage() {
                                   onClick={() => activate(u)} data-testid={`button-approve-user-${u.id}`}><ShieldCheck className="size-3.5" /> Approve</Button>
                               )}
                               {u.status === 'invited' && <p className="text-xs text-muted-foreground">User must register and verify their email first.</p>}
-                              {u.status !== 'invited' && (
+                              {u.status !== 'invited' && u.status !== 'deleted' && (
                               <Button size="sm" variant="outline" className={u.status === 'disabled' ? '' : 'text-destructive'} disabled={update.isPending || remove.isPending}
                                 onClick={() => u.status === 'disabled' ? activate(u) : setPending({ kind: 'enable', user: u, enabled: false })} data-testid={`button-toggle-access-${u.id}`}>
                                 <Power className="size-3.5" /> {u.status === 'disabled' ? 'Re-enable' : 'Disable'}
@@ -165,7 +167,7 @@ export default function UsersPage() {
                                 disabled={remove.isPending || update.isPending}
                                 onClick={() => setPending({ kind: 'delete', user: u })} data-testid={`button-delete-user-${u.id}`}
                                 aria-label={`Delete ${u.name}`}>
-                                <Trash2 className="size-3.5" /> Delete
+                                <Trash2 className="size-3.5" /> {u.status === 'deleted' ? 'Retry delete' : 'Delete'}
                               </Button>
                             </div>
                           )}
@@ -187,7 +189,7 @@ export default function UsersPage() {
             </AlertDialogTitle>
             <AlertDialogDescription>
               {pending?.kind === 'delete'
-                ? `This removes ${pending.user.email} from the user list and immediately revokes access. Employee records, evaluations and their sign-in account are kept. A new access request and administrator approval are required to return. Disable access instead for a reversible change.`
+                ? `This permanently deletes ${pending.user.email} from the application database AND the sign-in system, ending their sessions and freeing the email for a new account. This cannot be undone. Employee records and evaluations are kept. Any new account must verify its email and await administrator approval again. Choose Disable instead if you only want to temporarily block access.`
                 : pending?.kind === 'role' ? ROLE_DESCRIPTION[pending.role] : pending?.enabled ? 'Choose the role to grant. Confirming activates this account and allows access with the selected permissions.' : 'They will lose access to all reports and data. Their past evaluations are kept.'}
             </AlertDialogDescription>
           </AlertDialogHeader>

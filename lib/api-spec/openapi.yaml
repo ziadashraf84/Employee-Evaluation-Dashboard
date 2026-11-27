@@ -32,7 +32,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/AccessRequestResult" }
         "401": { description: Sign in required }
-        "403": { description: Unverified email or account disabled by administrator }
+        "403": { description: Unverified email or account disabled or pending permanent deletion }
   /access/users:
     get:
       operationId: listAccessUsers
@@ -53,12 +53,13 @@ paths:
     delete:
       operationId: deleteAccessUser
       responses:
-        "204": { description: User removed from workspace access; evaluations and sign-in identity are preserved }
+        "204": { description: User and sign-in identity permanently deleted; email reusable; employee records and evaluations preserved }
         "400": { description: Invalid user ID }
         "401": { description: Sign in required }
         "403": { description: Administrator permission required }
         "404": { description: User not found }
-        "409": { description: The owner and current user cannot be deleted }
+        "409": { description: "The owner, current user or another linked account cannot be deleted" }
+        "502": { description: Sign-in deletion incomplete; access remains blocked and administrator can retry }
     patch:
       operationId: updateAccessUser
       requestBody:
@@ -223,7 +224,7 @@ components:
         email: { type: string }
         name: { type: string }
         role: { $ref: "#/components/schemas/AccessRole" }
-        status: { type: string, enum: [pending, invited, active, disabled] }
+        status: { type: string, enum: [pending, invited, active, disabled, deleted] }
         isOwner: { type: boolean }
         createdAt: { type: string }
         updatedAt: { type: string }

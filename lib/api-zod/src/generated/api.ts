@@ -14,7 +14,7 @@ export const GetCurrentAccessResponse = zod.object({
   "email": zod.string(),
   "name": zod.string(),
   "role": zod.enum(['admin', 'editor', 'evaluator', 'viewer']),
-  "status": zod.enum(['pending', 'invited', 'active', 'disabled']),
+  "status": zod.enum(['pending', 'invited', 'active', 'disabled', 'deleted']),
   "isOwner": zod.boolean(),
   "createdAt": zod.string(),
   "updatedAt": zod.string()
@@ -41,7 +41,7 @@ export const ListAccessUsersResponseItem = zod.object({
   "email": zod.string(),
   "name": zod.string(),
   "role": zod.enum(['admin', 'editor', 'evaluator', 'viewer']),
-  "status": zod.enum(['pending', 'invited', 'active', 'disabled']),
+  "status": zod.enum(['pending', 'invited', 'active', 'disabled', 'deleted']),
   "isOwner": zod.boolean(),
   "createdAt": zod.string(),
   "updatedAt": zod.string()
@@ -82,7 +82,7 @@ export const UpdateAccessUserResponse = zod.object({
   "email": zod.string(),
   "name": zod.string(),
   "role": zod.enum(['admin', 'editor', 'evaluator', 'viewer']),
-  "status": zod.enum(['pending', 'invited', 'active', 'disabled']),
+  "status": zod.enum(['pending', 'invited', 'active', 'disabled', 'deleted']),
   "isOwner": zod.boolean(),
   "createdAt": zod.string(),
   "updatedAt": zod.string()

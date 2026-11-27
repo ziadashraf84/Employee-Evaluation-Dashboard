@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { clerkClient } from "@clerk/express";
-import { eq, ne, desc, sql } from "drizzle-orm";
+import { eq, desc, sql } from "drizzle-orm";
 import { db, accessUsersTable } from "@workspace/db";
 import {
   GetCurrentAccessResponse, ListAccessUsersResponse,
@@ -9,6 +9,7 @@ import {
 } from "@workspace/api-zod";
 import { currentAccessUser, requirePermission, identityRealm } from "../middlewares/access";
 import { permissionsFor } from "../lib/access-policy";
+import { permanentlyDeleteAccessUser } from "../lib/access-deletion";
 
 const router: IRouter = Router();
 router.get("/access/me", (_req, res): void => {
@@ -17,7 +18,7 @@ router.get("/access/me", (_req, res): void => {
 });
 router.use("/access/users", requirePermission("manageUsers"));
 router.get("/access/users", async (_req, res): Promise<void> => {
-  const users = await db.select().from(accessUsersTable).where(ne(accessUsersTable.status, "deleted"))
+  const users = await db.select().from(accessUsersTable)
     .orderBy(desc(accessUsersTable.isOwner), sql`case when ${accessUsersTable.status} = 'pending' then 0 else 1 end`, accessUsersTable.createdAt);
   res.json(ListAccessUsersResponse.parse(users));
 });
@@ -27,23 +28,15 @@ router.post("/access/users", (_req, res): void => {
 router.delete("/access/users/:id", async (req, res): Promise<void> => {
   const params = DeleteAccessUserParams.safeParse(req.params);
   if (!params.success) { res.status(400).json({ error: "Invalid user ID." }); return; }
-  const result = await db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(884823)`);
-    const [user] = await tx.select().from(accessUsersTable).where(eq(accessUsersTable.id, params.data.id));
-    if (!user || user.status === "deleted") return { kind: "missing" as const };
-    if (user.isOwner || user.id === currentAccessUser(res).id) return { kind: "protected" as const };
-    // Keep a hidden removal marker so open registration/session polling cannot
-    // silently recreate a removed user's request or restore their privileges.
-    await tx.update(accessUsersTable).set({ status: "deleted", updatedAt: new Date().toISOString() }).where(eq(accessUsersTable.id, user.id));
-    return { kind: "deleted" as const, user };
-  });
+  let result: Awaited<ReturnType<typeof permanentlyDeleteAccessUser>>;
+  try { result = await permanentlyDeleteAccessUser(params.data.id, currentAccessUser(res)); }
+  catch {
+    req.log.error("Permanent account deletion did not finish; access remains blocked and the administrator can retry");
+    res.status(502).json({ error: "Deletion could not be completed. Access remains blocked, but the sign-in account may still exist. Retry Delete to finish removing the account and free its email." }); return;
+  }
   if (result.kind === "missing") { res.status(404).json({ error: "User not found." }); return; }
   if (result.kind === "protected") {
-    res.status(409).json({ error: "The owner and your own account cannot be deleted." }); return;
-  }
-  if (result.user.clerkInvitationId) {
-    try { await clerkClient.invitations.revokeInvitation(result.user.clerkInvitationId); }
-    catch { req.log.warn("The invitation could not be revoked; the user no longer has workspace access"); }
+    res.status(409).json({ error: "The owner, your own account or an identity linked to another account cannot be deleted." }); return;
   }
   res.sendStatus(204);
 });
