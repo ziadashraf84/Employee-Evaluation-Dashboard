@@ -11,6 +11,7 @@ import { EvaluationEntry } from '@/components/evaluation-entry';
 import { ExportActions } from '@/components/export-actions';
 import { ErrorPanel, TableSkeleton } from '@/components/states';
 import { REFETCH_MS } from '@/hooks/use-perf';
+import { usePermissions } from '@/hooks/use-access';
 import {
   buildCsv, buildRows, csvFileName, fmt, isMonth, matchSearch, monthLabel, riyadhToday,
   SCORE_FORMULA, SHIFT_FILTER_LABEL, sortEmployees, totals, type ShiftFilter,
@@ -34,13 +35,15 @@ export default function ReportPage() {
   const [shift, setShift] = useState<ShiftFilter>('all');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<number | null>(null);
+  const perms = usePermissions();
+  const canWrite = perms.writeEvaluations;
 
   const params = { month, shift };
   const report = useGetReport(params, { query: { queryKey: getGetReportQueryKey(params), refetchInterval: REFETCH_MS } });
   const today = report.data?.today ?? riyadhToday();
   const todayParams = { date: today, month: today.slice(0, 7), shift: 'all' as const };
-  const todayReport = useGetReport(todayParams, { query: { queryKey: getGetReportQueryKey(todayParams), refetchInterval: REFETCH_MS } });
-  const active = useListEmployees({ query: { queryKey: getListEmployeesQueryKey(), refetchInterval: REFETCH_MS } });
+  const todayReport = useGetReport(todayParams, { query: { queryKey: getGetReportQueryKey(todayParams), refetchInterval: REFETCH_MS, enabled: canWrite } });
+  const active = useListEmployees({ query: { queryKey: getListEmployeesQueryKey(), refetchInterval: REFETCH_MS, enabled: canWrite } });
   const activeEmployees = useMemo(() => sortEmployees(active.data ?? []), [active.data]);
 
   const evaluations = useMemo(() => report.data?.evaluations ?? [], [report.data]);
@@ -82,7 +85,7 @@ export default function ReportPage() {
 
       <FiltersBar month={month} onMonth={setMonth} shift={shift} onShift={setShift} search={search} onSearch={setSearch} />
 
-      <div className="report-grid grid gap-4 lg:grid-cols-[minmax(0,1fr)_330px] items-start print-block">
+      <div className={`report-grid grid gap-4 items-start print-block ${canWrite ? 'lg:grid-cols-[minmax(0,1fr)_330px]' : ''}`}>
         <div className="space-y-4 min-w-0">
           {report.isError ? (
             <ErrorPanel error={report.error} onRetry={() => report.refetch()} />
@@ -103,12 +106,12 @@ export default function ReportPage() {
               {rows.length === 0 ? (
                 <div className="rounded-lg border border-dashed bg-card p-10 text-center" data-testid="status-empty">
                   <div className="font-display text-lg font-semibold">No matching employees</div>
-                  <p className="text-sm text-muted-foreground mt-1">Change the shift or search, or add employees on the <Link href="/employees" className="text-primary underline" data-testid="link-empty-employees">Employees</Link> page.</p>
+                  <p className="text-sm text-muted-foreground mt-1">Change the shift or search, or {perms.editEmployees ? 'add' : 'review'} employees on the <Link href="/employees" className="text-primary underline" data-testid="link-empty-employees">Employees</Link> page.</p>
                 </div>
               ) : (
                 <>
                   <ReportChart rows={rows} />
-                  <ReportTable rows={rows} evaluations={evaluations} onPick={(id) => activeEmployees.some((e) => e.id === id) && setSelected(id)} />
+                  <ReportTable rows={rows} evaluations={evaluations} onPick={(id) => canWrite && activeEmployees.some((e) => e.id === id) && setSelected(id)} />
                   <div className="print-break" />
                   <PrintReportTable rows={rows} evaluations={evaluations} />
                 </>
@@ -123,13 +126,13 @@ export default function ReportPage() {
             </>
           )}
         </div>
-        <EvaluationEntry
+        {canWrite && <EvaluationEntry
           employees={activeEmployees}
           today={today}
           todayEvaluations={todayReport.data?.evaluations ?? []}
           selectedId={selected}
           onSelect={setSelected}
-        />
+        />}
       </div>
     </div>
   );

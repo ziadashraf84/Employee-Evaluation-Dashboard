@@ -46,7 +46,7 @@ export default function StatisticsPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <Link href="/" className="no-print inline-flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground" data-testid="link-back-report">
+          <Link href="/report" className="no-print inline-flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground" data-testid="link-back-report">
             <ArrowLeft className="size-3.5" /> Monthly report
           </Link>
           <h1 className="font-display text-2xl md:text-3xl font-bold">Previous months statistics</h1>
@@ -82,7 +82,7 @@ export default function StatisticsPage() {
           <CalendarRange className="size-9 mx-auto text-primary" />
           <div className="font-display text-lg font-semibold mt-2">No completed months yet</div>
           <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">
-            Statistics appear once a calendar month with recorded evaluations has ended. The current month stays on the <Link href="/" className="text-primary underline" data-testid="link-empty-report">monthly report</Link> until then.
+            Statistics appear once a calendar month with recorded evaluations has ended. The current month stays on the <Link href="/report" className="text-primary underline" data-testid="link-empty-report">monthly report</Link> until then.
           </p>
         </div>
       ) : (
@@ -128,7 +128,7 @@ export default function StatisticsPage() {
                       <td className="c num">{s.evaluations}</td>
                       <td className="c num">{s.tasks} / {s.tickets}</td>
                       <td className="c no-print whitespace-nowrap">
-                        <Link href={`/?month=${s.month}`} className="inline-flex items-center gap-1 text-[12px] text-primary hover:underline me-3" data-testid={`link-report-${s.month}`}><BarChart3 className="size-3.5" /> Report</Link>
+                        <Link href={`/report?month=${s.month}`} className="inline-flex items-center gap-1 text-[12px] text-primary hover:underline me-3" data-testid={`link-report-${s.month}`}><BarChart3 className="size-3.5" /> Report</Link>
                         <Link href={`/history?month=${s.month}`} className="inline-flex items-center gap-1 text-[12px] text-primary hover:underline" data-testid={`link-archive-${s.month}`}><Archive className="size-3.5" /> Archive</Link>
                       </td>
                     </tr>
@@ -140,7 +140,7 @@ export default function StatisticsPage() {
           {sel && (
             <div className="no-print flex flex-wrap items-center gap-2 rounded-md border bg-secondary px-3 py-2 text-sm" data-testid="text-selected-month">
               Selected: <b>{monthLabel(sel.month)}</b>
-              <Link href={`/?month=${sel.month}`} className="ms-auto text-primary underline" data-testid="link-selected-report">Open monthly report</Link>
+              <Link href={`/report?month=${sel.month}`} className="ms-auto text-primary underline" data-testid="link-selected-report">Open monthly report</Link>
               <Link href={`/history?month=${sel.month}`} className="text-primary underline" data-testid="link-selected-archive">Open archive</Link>
             </div>
           )}

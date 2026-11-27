@@ -5,6 +5,89 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type AccessRole = typeof AccessRole[keyof typeof AccessRole];
+
+
+export const AccessRole = {
+  admin: 'admin',
+  editor: 'editor',
+  evaluator: 'evaluator',
+  viewer: 'viewer',
+} as const;
+
+export type AssignableRole = typeof AssignableRole[keyof typeof AssignableRole];
+
+
+export const AssignableRole = {
+  editor: 'editor',
+  evaluator: 'evaluator',
+  viewer: 'viewer',
+} as const;
+
+export type AccessUserStatus = typeof AccessUserStatus[keyof typeof AccessUserStatus];
+
+
+export const AccessUserStatus = {
+  invited: 'invited',
+  active: 'active',
+  disabled: 'disabled',
+} as const;
+
+export interface AccessUser {
+  id: number;
+  email: string;
+  name: string;
+  role: AccessRole;
+  status: AccessUserStatus;
+  isOwner: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AccessPermissions {
+  manageUsers: boolean;
+  editEmployees: boolean;
+  writeEvaluations: boolean;
+  deleteEvaluations: boolean;
+  viewReports: boolean;
+  exportReports: boolean;
+}
+
+export interface CurrentAccess {
+  user: AccessUser;
+  permissions: AccessPermissions;
+}
+
+export interface AccessInvitationInput {
+  /** @maxLength 254 */
+  email: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name: string;
+  role: AssignableRole;
+}
+
+export interface AccessUserUpdate {
+  role?: AssignableRole;
+  enabled?: boolean;
+}
+
+export type AccessInvitationResultDelivery = typeof AccessInvitationResultDelivery[keyof typeof AccessInvitationResultDelivery];
+
+
+export const AccessInvitationResultDelivery = {
+  email_sent: 'email_sent',
+  existing_account: 'existing_account',
+} as const;
+
+export interface AccessInvitationResult {
+  user: AccessUser;
+  delivery: AccessInvitationResultDelivery;
+  message: string;
+}
+
 export type EmployeeInputShift = typeof EmployeeInputShift[keyof typeof EmployeeInputShift];
 
 
