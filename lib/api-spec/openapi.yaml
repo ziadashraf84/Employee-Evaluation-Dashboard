@@ -46,7 +46,16 @@ paths:
               schema: { $ref: "#/components/schemas/AccessInvitationResult" }
   /access/users/{id}:
     parameters:
-      - { name: id, in: path, required: true, schema: { type: integer } }
+      - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    delete:
+      operationId: deleteAccessUser
+      responses:
+        "204": { description: User removed from workspace access; evaluations and sign-in identity are preserved }
+        "400": { description: Invalid user ID }
+        "401": { description: Sign in required }
+        "403": { description: Administrator permission required }
+        "404": { description: User not found }
+        "409": { description: The owner and current user cannot be deleted }
     patch:
       operationId: updateAccessUser
       requestBody:

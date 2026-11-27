@@ -42,6 +42,7 @@ Replit-managed Clerk verifies identity; PostgreSQL access grants enforce permiss
 
 ## Verification
 
+- `node scripts/access-delete-api.test.mjs` — development-only deletion checks: admin-only, owner/self protection, pending/active/disabled removal, immediate access loss, retained evaluations, and preserved role/enable controls.
 - `node scripts/access-api.test.mjs` — development-only real-session checks for verified invitation activation, role enforcement, evaluator saves, disabled/uninvited/anonymous denial and cross-origin protection.
 - `node scripts/performance-api.test.mjs` — development-only authenticated API regression checks; temporary fixtures and Clerk test accounts are cleaned up.
 - `node scripts/performance-browser.test.mjs` — development-only authenticated Chromium checks for English/LTR, full chart names, report/archive/statistics PDFs and mobile overflow. Requires system Chromium, `pdftotext`, development Clerk keys and the running app. Uses a short-lived sign-in ticket, not a default password.
