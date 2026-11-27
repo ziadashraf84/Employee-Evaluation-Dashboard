@@ -142,8 +142,9 @@ function errReason(e: unknown): RestrictedReason {
   const code = data && typeof data === 'object' && 'code' in data ? data.code : undefined;
   if (code === 'pending_approval') return 'pending';
   if (code === 'access_disabled') return 'disabled';
-  if (code === 'access_removed') return 'removed';
+  if (code === 'access_removed' || code === 'identity_removed') return 'removed';
   if (code === 'email_unverified') return 'unverified';
+  if (s === 401) return 'session';
   return 'unknown';
 }
 

@@ -32,6 +32,7 @@ export const AccessUserStatus = {
   invited: 'invited',
   active: 'active',
   disabled: 'disabled',
+  deleted: 'deleted',
 } as const;
 
 export interface AccessUser {

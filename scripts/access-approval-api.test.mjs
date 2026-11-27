@@ -64,14 +64,13 @@ try {
   assert.equal((await request(registrant, "/access/me")).user.role, "viewer");
   await request(registrant, "/evaluations", { method: "POST", body: {}, expected: 403 });
   await request(admin, `/access/users/${pending.id}`, { method: "DELETE", expected: 204 });
-  for (let n = 0; n < 3; n++) await request(registrant, "/access/me", { expected: 403, code: "access_removed" });
-  assert.equal((await record(registrant)).status, "deleted");
+  for (let n = 0; n < 3; n++) await request(registrant, "/access/me", { expected: 401 });
+  assert.equal(await record(registrant), undefined);
   assert.ok(!(await request(admin, "/access/users")).some(u => u.email === registrant.email));
   await request(admin, `/access/users/${pending.id}`, { method: "PATCH", body: { enabled: true, role: "viewer" }, expected: 404 });
-  await request(registrant, "/access/request", { method: "POST", body: { role: "admin", enabled: true }, expected: 202 });
-  assert.equal((await record(registrant)).status, "pending");
-  assert.equal((await record(registrant)).role, "viewer");
-  await request(registrant, "/report", { expected: 403, code: "pending_approval" });
+  await request(registrant, "/access/request", { method: "POST", body: { role: "admin", enabled: true }, expected: 401 });
+  assert.equal(await record(registrant), undefined);
+  await request(registrant, "/report", { expected: 401 });
 
   // Old invitation records must not bypass the new approval requirement.
   const { rows } = await pool.query("INSERT INTO access_users(email,name,role,status) VALUES($1,'Legacy fixture','editor','invited') RETURNING id", [legacy.email]);
@@ -80,7 +79,7 @@ try {
   assert.equal((await record(legacy)).status, "pending");
   await request(admin, `/access/users/${rows[0].id}`, { method: "PATCH", body: { enabled: true, role: "viewer" } });
   assert.equal((await request(legacy, "/access/me")).user.role, "viewer");
-  console.log("PASS: verified open registration, idempotent pending requests, no data before approval, explicit admin role/activation, retired invitations, legacy migration, disabled and deleted access boundaries, deliberate reapplication.");
+  console.log("PASS: verified open registration, idempotent pending requests, no data before approval, explicit admin role/activation, retired invitations, legacy migration, disabled and permanently deleted access boundaries.");
 } finally {
   try { await pool?.end(); } finally {
     try { await legacy?.cleanup(); } finally {

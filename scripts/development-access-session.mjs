@@ -4,14 +4,15 @@ import { randomUUID } from "node:crypto";
 const requireApi = createRequire(new URL("../artifacts/api-server/package.json", import.meta.url));
 const requireDb = createRequire(new URL("../lib/db/package.json", import.meta.url));
 
-export async function createDevelopmentAccessSession(role = "admin", { register = true } = {}) {
+export async function createDevelopmentAccessSession(role = "admin", { register = true, reuseEmail } = {}) {
   if (process.env.NODE_ENV === "production" || !process.env.CLERK_SECRET_KEY?.startsWith("sk_test_")) {
     throw new Error("These tests require a development Clerk instance. Never run against production.");
   }
   const { clerkClient } = requireApi("@clerk/express");
   const { Pool } = requireDb("pg");
   const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-  const email = `ada-regression-${randomUUID()}@example.com`;
+  if (reuseEmail && !/^ada-regression-[a-f0-9-]+@example\.com$/.test(reuseEmail)) throw new Error("Only synthetic fixture emails may be reused.");
+  const email = reuseEmail || `ada-regression-${randomUUID()}@example.com`;
   let identity;
   async function cleanup() {
     try {
@@ -19,7 +20,8 @@ export async function createDevelopmentAccessSession(role = "admin", { register 
         // Revoke the identity first: otherwise a still-running browser poll can
         // recreate a pending request between DB cleanup and Clerk cleanup.
         try { await clerkClient.users.deleteUser(identity.id); }
-        finally { await pool.query("DELETE FROM access_users WHERE email=$1 AND is_owner=false", [email]); }
+        catch (error) { if (error.status !== 404) throw error; }
+        finally { await pool.query("DELETE FROM access_users WHERE email=$1 AND clerk_user_id=$2 AND is_owner=false", [email, identity.id]); }
       }
     } finally { await pool.end(); }
   }
