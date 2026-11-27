@@ -25,6 +25,11 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AccessInvitationInput,
+  AccessInvitationResult,
+  AccessUser,
+  AccessUserUpdate,
+  CurrentAccess,
   Employee,
   EmployeeInput,
   EmployeeOrderInput,
@@ -62,6 +67,429 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetCurrentAccessUrl = () => {
+
+
+
+
+  return `/api/access/me`
+}
+
+export const getCurrentAccess = async ( options?: Parameters<typeof customFetch>[1]): Promise<CurrentAccess> => {
+
+  return customFetch<CurrentAccess>(getGetCurrentAccessUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCurrentAccessQueryKey = () => {
+    return [
+    `/api/access/me`
+    ] as const;
+    }
+
+
+export const getGetCurrentAccessQueryOptions = <TData = Awaited<ReturnType<typeof getCurrentAccess>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentAccess>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCurrentAccessQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCurrentAccess>>> = ({ signal }) => getCurrentAccess({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCurrentAccess>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCurrentAccessQueryResult = NonNullable<Awaited<ReturnType<typeof getCurrentAccess>>>
+export type GetCurrentAccessQueryError = ErrorType<void>
+
+
+export function useGetCurrentAccess<TData = Awaited<ReturnType<typeof getCurrentAccess>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentAccess>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCurrentAccess>>,
+          TError,
+          Awaited<ReturnType<typeof getCurrentAccess>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCurrentAccess<TData = Awaited<ReturnType<typeof getCurrentAccess>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentAccess>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCurrentAccess>>,
+          TError,
+          Awaited<ReturnType<typeof getCurrentAccess>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCurrentAccess<TData = Awaited<ReturnType<typeof getCurrentAccess>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentAccess>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetCurrentAccess<TData = Awaited<ReturnType<typeof getCurrentAccess>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentAccess>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCurrentAccessQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListAccessUsersUrl = () => {
+
+
+
+
+  return `/api/access/users`
+}
+
+export const listAccessUsers = async ( options?: Parameters<typeof customFetch>[1]): Promise<AccessUser[]> => {
+
+  return customFetch<AccessUser[]>(getListAccessUsersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAccessUsersQueryKey = () => {
+    return [
+    `/api/access/users`
+    ] as const;
+    }
+
+
+export const getListAccessUsersQueryOptions = <TData = Awaited<ReturnType<typeof listAccessUsers>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccessUsers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAccessUsersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAccessUsers>>> = ({ signal }) => listAccessUsers({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAccessUsers>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAccessUsersQueryResult = NonNullable<Awaited<ReturnType<typeof listAccessUsers>>>
+export type ListAccessUsersQueryError = ErrorType<unknown>
+
+
+export function useListAccessUsers<TData = Awaited<ReturnType<typeof listAccessUsers>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccessUsers>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAccessUsers>>,
+          TError,
+          Awaited<ReturnType<typeof listAccessUsers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAccessUsers<TData = Awaited<ReturnType<typeof listAccessUsers>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccessUsers>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAccessUsers>>,
+          TError,
+          Awaited<ReturnType<typeof listAccessUsers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAccessUsers<TData = Awaited<ReturnType<typeof listAccessUsers>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccessUsers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListAccessUsers<TData = Awaited<ReturnType<typeof listAccessUsers>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccessUsers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAccessUsersQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getInviteAccessUserUrl = () => {
+
+
+
+
+  return `/api/access/users`
+}
+
+export const inviteAccessUser = async (accessInvitationInput: AccessInvitationInput, options?: Parameters<typeof customFetch>[1]): Promise<AccessInvitationResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AccessInvitationResult>(getInviteAccessUserUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(accessInvitationInput)
+  }
+);}
+
+
+
+
+
+export const getInviteAccessUserMutationKey = () => ['inviteAccessUser'] as const;
+
+export const getInviteAccessUserMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof inviteAccessUser>>, TError,InviteAccessUserMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof inviteAccessUser>>, TError,InviteAccessUserMutationVariables, TContext> => {
+
+const mutationKey = getInviteAccessUserMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof inviteAccessUser>>, InviteAccessUserMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  inviteAccessUser(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type InviteAccessUserMutationResult = NonNullable<Awaited<ReturnType<typeof inviteAccessUser>>>
+    export type InviteAccessUserMutationBody = BodyType<AccessInvitationInput>
+    export type InviteAccessUserMutationError = ErrorType<unknown>
+    export type InviteAccessUserMutationVariables = {data: BodyType<AccessInvitationInput>}
+
+    export const useInviteAccessUser = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof inviteAccessUser>>, TError,InviteAccessUserMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof inviteAccessUser>>,
+        TError,
+        InviteAccessUserMutationVariables,
+        TContext
+      > => {
+      return useMutation(getInviteAccessUserMutationOptions(options), queryClient);
+    }
+
+export const getUpdateAccessUserUrl = (id: number,) => {
+
+
+
+
+  return `/api/access/users/${id}`
+}
+
+export const updateAccessUser = async (id: number,
+    accessUserUpdate: AccessUserUpdate, options?: Parameters<typeof customFetch>[1]): Promise<AccessUser> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AccessUser>(getUpdateAccessUserUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(accessUserUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateAccessUserMutationKey = () => ['updateAccessUser'] as const;
+
+export const getUpdateAccessUserMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAccessUser>>, TError,UpdateAccessUserMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAccessUser>>, TError,UpdateAccessUserMutationVariables, TContext> => {
+
+const mutationKey = getUpdateAccessUserMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAccessUser>>, UpdateAccessUserMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateAccessUser(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAccessUserMutationResult = NonNullable<Awaited<ReturnType<typeof updateAccessUser>>>
+    export type UpdateAccessUserMutationBody = BodyType<AccessUserUpdate>
+    export type UpdateAccessUserMutationError = ErrorType<unknown>
+    export type UpdateAccessUserMutationVariables = {id: number;data: BodyType<AccessUserUpdate>}
+
+    export const useUpdateAccessUser = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAccessUser>>, TError,UpdateAccessUserMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateAccessUser>>,
+        TError,
+        UpdateAccessUserMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateAccessUserMutationOptions(options), queryClient);
+    }
+
+export const getResendAccessInvitationUrl = (id: number,) => {
+
+
+
+
+  return `/api/access/users/${id}/resend`
+}
+
+export const resendAccessInvitation = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<AccessInvitationResult> => {
+
+  return customFetch<AccessInvitationResult>(getResendAccessInvitationUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getResendAccessInvitationMutationKey = () => ['resendAccessInvitation'] as const;
+
+export const getResendAccessInvitationMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendAccessInvitation>>, TError,ResendAccessInvitationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resendAccessInvitation>>, TError,ResendAccessInvitationMutationVariables, TContext> => {
+
+const mutationKey = getResendAccessInvitationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resendAccessInvitation>>, ResendAccessInvitationMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  resendAccessInvitation(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResendAccessInvitationMutationResult = NonNullable<Awaited<ReturnType<typeof resendAccessInvitation>>>
+
+    export type ResendAccessInvitationMutationError = ErrorType<unknown>
+    export type ResendAccessInvitationMutationVariables = {id: number}
+
+    export const useResendAccessInvitation = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendAccessInvitation>>, TError,ResendAccessInvitationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof resendAccessInvitation>>,
+        TError,
+        ResendAccessInvitationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getResendAccessInvitationMutationOptions(options), queryClient);
+    }
 
 export const getReorderEmployeesUrl = () => {
 

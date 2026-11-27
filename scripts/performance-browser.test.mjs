@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
 import { mkdir, writeFile, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { createDevelopmentAccessSession } from "./development-access-session.mjs";
 const require = createRequire(new URL("../lib/db/package.json", import.meta.url));
 const { Pool } = require("pg");
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
@@ -12,10 +13,11 @@ const base = "http://localhost:80";
 const output = "generated-artifacts/print-verification";
 const profile = `/tmp/ada-print-test-${process.pid}`;
 const port = 9338;
+const auth = await createDevelopmentAccessSession();
 let browser, socket;
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function api(path, method = "GET", body) {
-  const r = await fetch(base + "/api" + path, { method, headers: { "Content-Type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const r = await fetch(base + "/api" + path, { method, headers: { "Content-Type": "application/json", ...auth.headers }, ...(body ? { body: JSON.stringify(body) } : {}) });
   assert.ok(r.ok, `${method} ${path}: ${r.status}`);
   return r.status === 204 ? null : r.json();
 }
@@ -98,7 +100,14 @@ try {
   await cdp("Page.enable");
   await cdp("Runtime.enable");
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
-  await navigate("/", `document.querySelectorAll('[data-testid="chart-report"] .hbar-row').length >= ${ids.length}`);
+  await navigate("/", "window.Clerk?.loaded === true");
+  const ticket = await auth.browserTicket();
+  await evaluate(`(async () => {
+    const attempt = await window.Clerk.client.signIn.create({strategy:'ticket',ticket:${JSON.stringify(ticket)}});
+    await window.Clerk.setActive({session:attempt.createdSessionId});
+    return true;
+  })()`);
+  await navigate("/report", `document.querySelectorAll('[data-testid="chart-report"] .hbar-row').length >= ${ids.length}`);
   assert.equal(await evaluate("document.documentElement.lang"), "en");
   assert.equal(await evaluate("document.documentElement.dir"), "ltr");
   const chartNames = await evaluate(`Array.from(document.querySelectorAll('[data-testid="chart-report"] .hbar-row .font-medium')).map(n=>n.textContent)`);
@@ -134,7 +143,7 @@ try {
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await pause(200);
   assert.ok(await evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2"), "Employee page has no horizontal page overflow on mobile");
-  await navigate("/", `document.querySelectorAll('[data-testid="chart-report"] .hbar-row').length >= ${ids.length}`);
+  await navigate("/report", `document.querySelectorAll('[data-testid="chart-report"] .hbar-row').length >= ${ids.length}`);
   assert.ok(await evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2"), "Report fits mobile");
   assert.deepEqual(browserErrors, [], "No browser runtime errors");
   console.log(`PASS: English/LTR, ${ids.length} full chart names, multi-page PDF chart + every table column, read-only archive PDF, past statistics, report links and mobile layouts. Original roster: ${roster.length} employees.`);
@@ -143,5 +152,6 @@ try {
   browser?.kill("SIGTERM");
   if (ids.length) await pool.query("DELETE FROM employees WHERE id = ANY($1::int[])", [ids]);
   await pool.end();
+  await auth.cleanup();
   await rm(profile, { recursive: true, force: true }).catch(() => {});
 }

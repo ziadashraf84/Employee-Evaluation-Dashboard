@@ -12,6 +12,7 @@ import { ShiftBadge } from '@/components/shift-badge';
 import { ErrorPanel, TableSkeleton } from '@/components/states';
 import { usePerfMutations, REFETCH_MS } from '@/hooks/use-perf';
 import { useToast } from '@/hooks/use-toast';
+import { usePermissions } from '@/hooks/use-access';
 import { errMsg, matchSearch, SHIFTS, sortEmployees, type Shift } from '@/lib/perf';
 import { cn } from '@/lib/utils';
 
@@ -19,6 +20,7 @@ export default function EmployeesPage() {
   const list = useListEmployees({ query: { queryKey: getListEmployeesQueryKey(), refetchInterval: REFETCH_MS } });
   const { createEmployee, updateEmployee, deleteEmployee, reorderEmployees } = usePerfMutations();
   const { toast } = useToast();
+  const canEdit = usePermissions().editEmployees;
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<Employee | 'new' | null>(null);
   const [name, setName] = useState('');
@@ -89,7 +91,7 @@ export default function EmployeesPage() {
           <h1 className="font-display text-2xl md:text-3xl font-bold">Employees</h1>
           <p className="text-sm text-muted-foreground">Name, shift and position. This order is used in the report, chart, entry list, export and archive.</p>
         </div>
-        <Button onClick={() => open('new')} data-testid="button-add-employee"><Plus className="size-4" /> Add employee</Button>
+        {canEdit ? <Button onClick={() => open('new')} data-testid="button-add-employee"><Plus className="size-4" /> Add employee</Button> : <span className="text-[12px] text-muted-foreground rounded-md border bg-card px-3 py-1.5" data-testid="text-employees-readonly">Read only for your role</span>}
       </div>
 
       <div className="grid grid-cols-3 gap-2 max-w-xl">
@@ -103,7 +105,7 @@ export default function EmployeesPage() {
 
       <div className="flex flex-wrap items-center gap-3">
         <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by employee name" aria-label="Search by employee name" className="max-w-sm bg-card" data-testid="input-search-employees" />
-        {searching && <span className="text-[12px] text-muted-foreground" data-testid="text-reorder-disabled">Clear the search to reorder employees.</span>}
+        {canEdit && searching && <span className="text-[12px] text-muted-foreground" data-testid="text-reorder-disabled">Clear the search to reorder employees.</span>}
         {reorderEmployees.isPending && <span className="inline-flex items-center gap-1 text-[12px] text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Saving order</span>}
       </div>
 
@@ -115,7 +117,7 @@ export default function EmployeesPage() {
         <div className="rounded-lg border border-dashed bg-card p-10 text-center" data-testid="status-empty">
           <UserPlus className="size-8 mx-auto text-primary" />
           <div className="font-display font-semibold mt-2">{searching ? 'No results for this search' : 'No employees added yet'}</div>
-          <p className="text-sm text-muted-foreground mt-1">Add your first employee and choose a shift to start evaluating.</p>
+          <p className="text-sm text-muted-foreground mt-1">{canEdit ? 'Add your first employee and choose a shift to start evaluating.' : 'An editor or admin adds employees here.'}</p>
         </div>
       ) : (
         <div className="rounded-lg border bg-card overflow-x-auto">
@@ -125,8 +127,8 @@ export default function EmployeesPage() {
                 <th className="px-2 py-2 w-16">Position</th>
                 <th className="px-3 py-2 text-left">Name</th>
                 <th className="px-2 py-2 w-28">Shift</th>
-                <th className="px-2 py-2 w-24">Order</th>
-                <th className="px-2 py-2 w-24">Actions</th>
+                {canEdit && <th className="px-2 py-2 w-24">Order</th>}
+                {canEdit && <th className="px-2 py-2 w-24">Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -138,14 +140,14 @@ export default function EmployeesPage() {
                     <td className="num text-center text-muted-foreground">{gi + 1}</td>
                     <td className="px-3 py-2 font-medium break-words">{e.name}</td>
                     <td className="text-center"><ShiftBadge shift={e.shift} /></td>
-                    <td className="text-center whitespace-nowrap">
+                    {canEdit && <td className="text-center whitespace-nowrap">
                       <Button variant="ghost" size="icon" disabled={lock || gi === 0} onClick={() => move(gi, -1)} data-testid={`button-move-up-${e.id}`} aria-label={`Move ${e.name} up`} title="Move up"><ArrowUp className="size-4" /></Button>
                       <Button variant="ghost" size="icon" disabled={lock || gi === all.length - 1} onClick={() => move(gi, 1)} data-testid={`button-move-down-${e.id}`} aria-label={`Move ${e.name} down`} title="Move down"><ArrowDown className="size-4" /></Button>
-                    </td>
-                    <td className="text-center whitespace-nowrap">
+                    </td>}
+                    {canEdit && <td className="text-center whitespace-nowrap">
                       <Button variant="ghost" size="icon" onClick={() => open(e)} data-testid={`button-edit-employee-${e.id}`} aria-label={`Edit ${e.name}`} title="Edit"><Pencil className="size-4" /></Button>
                       <Button variant="ghost" size="icon" className="text-destructive" onClick={() => setToDelete(e)} data-testid={`button-delete-employee-${e.id}`} aria-label={`Remove ${e.name}`} title="Remove"><Trash2 className="size-4" /></Button>
-                    </td>
+                    </td>}
                   </tr>
                 );
               })}
@@ -154,7 +156,7 @@ export default function EmployeesPage() {
         </div>
       )}
 
-      <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
+      <Dialog open={canEdit && editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{editing === 'new' ? 'Add employee' : 'Edit employee'}</DialogTitle>
@@ -196,7 +198,7 @@ export default function EmployeesPage() {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)}>
+      <AlertDialog open={canEdit && !!toDelete} onOpenChange={(o) => !o && setToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Remove {toDelete?.name}?</AlertDialogTitle>

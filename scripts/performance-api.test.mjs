@@ -2,16 +2,18 @@
 // Creates temporary rows, exercises the real API, then removes only its own rows.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { createDevelopmentAccessSession } from "./development-access-session.mjs";
 const require = createRequire(new URL("../lib/db/package.json", import.meta.url));
 const { Pool } = require("pg");
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const base = "http://localhost:80/api";
 const created = [];
 let original = [];
+const auth = await createDevelopmentAccessSession();
 
 async function request(path, method = "GET", body, expected = 200) {
   const res = await fetch(base + path, {
-    method, headers: { "Content-Type": "application/json" },
+    method, headers: { "Content-Type": "application/json", ...auth.headers },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   assert.equal(res.status, expected, `${method} ${path}: ${res.status} ${await (res.status === expected ? Promise.resolve("") : res.text())}`);
@@ -74,4 +76,5 @@ try {
     await request("/employees/order", "PUT", { employeeIds: original.map(e => e.id) });
   }
   await pool.end();
+  await auth.cleanup();
 }

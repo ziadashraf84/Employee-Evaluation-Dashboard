@@ -1,31 +1,41 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
-import { Archive, BarChart3, LineChart, Users } from 'lucide-react';
+import { useClerk } from '@clerk/react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Archive, BarChart3, LineChart, LogOut, ShieldCheck, Users } from 'lucide-react';
 import { dateLabel, riyadhToday } from '@/lib/perf';
 import { cn } from '@/lib/utils';
+import { useAccess, ROLE_LABEL } from '@/hooks/use-access';
+import { BrandMark, basePath } from '@/components/auth-screens';
 
 const NAV = [
-  { href: '/', label: 'Monthly report', icon: BarChart3, id: 'report' },
-  { href: '/statistics', label: 'Statistics', icon: LineChart, id: 'statistics' },
-  { href: '/employees', label: 'Employees', icon: Users, id: 'employees' },
-  { href: '/history', label: 'Archive', icon: Archive, id: 'history' },
+  { href: '/report', label: 'Monthly report', icon: BarChart3, id: 'report', admin: false },
+  { href: '/statistics', label: 'Statistics', icon: LineChart, id: 'statistics', admin: false },
+  { href: '/employees', label: 'Employees', icon: Users, id: 'employees', admin: false },
+  { href: '/history', label: 'Archive', icon: Archive, id: 'history', admin: false },
+  { href: '/users', label: 'Users', icon: ShieldCheck, id: 'users', admin: true },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [loc] = useLocation();
+  const access = useAccess();
+  const { signOut } = useClerk();
+  const qc = useQueryClient();
+  const canManage = !!access?.permissions.manageUsers;
+  const logout = () => { qc.clear(); signOut({ redirectUrl: basePath || '/' }); };
   return (
     <div dir="ltr" className="min-h-[100dvh]">
       <header className="no-print sticky top-0 z-30 bg-sidebar text-sidebar-foreground border-b border-sidebar-border">
         <div className="mx-auto max-w-[1500px] px-4 md:px-6 flex flex-wrap items-center gap-x-6 gap-y-2 py-2.5">
-          <Link href="/" className="flex items-center gap-2.5" data-testid="link-home">
-            <span className="grid place-items-center size-9 rounded-md bg-sidebar-primary text-sidebar-primary-foreground font-display text-lg font-bold">A</span>
+          <Link href="/report" className="flex items-center gap-2.5" data-testid="link-home">
+            <BrandMark />
             <span className="leading-tight">
               <span className="block font-display text-lg font-bold">Ada</span>
               <span className="block text-[11px] opacity-70">Supervisor evaluation ledger</span>
             </span>
           </Link>
           <nav className="flex gap-1 overflow-x-auto order-3 md:order-none w-full md:w-auto">
-            {NAV.map((n) => {
+            {NAV.filter((n) => !n.admin || canManage).map((n) => {
               const active = loc === n.href;
               return (
                 <Link
@@ -44,9 +54,22 @@ export function AppShell({ children }: { children: ReactNode }) {
               );
             })}
           </nav>
-          <div className="ms-auto text-xs opacity-80 text-right" data-testid="text-today">
-            <span className="block opacity-70">Today (Riyadh time)</span>
-            <span className="num">{dateLabel(riyadhToday())}</span>
+          <div className="ms-auto flex items-center gap-4">
+            <div className="hidden sm:block text-xs opacity-80 text-right" data-testid="text-today">
+              <span className="block opacity-70">Today (Riyadh time)</span>
+              <span className="num">{dateLabel(riyadhToday())}</span>
+            </div>
+            {access && (
+              <div className="flex items-center gap-2 border-l border-sidebar-border pl-4">
+                <div className="text-right leading-tight max-w-[160px]">
+                  <span className="block text-[13px] font-medium truncate" data-testid="text-user-name">{access.user.name || access.user.email}</span>
+                  <span className="inline-block mt-0.5 rounded-sm bg-sidebar-primary text-sidebar-primary-foreground px-1.5 text-[10.5px] font-semibold uppercase tracking-wide" data-testid="badge-role">{ROLE_LABEL[access.user.role]}</span>
+                </div>
+                <button type="button" onClick={logout} className="grid place-items-center size-9 rounded-md hover:bg-sidebar-accent" title="Sign out" aria-label="Sign out" data-testid="button-sign-out">
+                  <LogOut className="size-4" />
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </header>

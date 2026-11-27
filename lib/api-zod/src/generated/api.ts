@@ -8,6 +8,110 @@
 import * as zod from 'zod';
 
 
+export const GetCurrentAccessResponse = zod.object({
+  "user": zod.object({
+  "id": zod.int(),
+  "email": zod.string(),
+  "name": zod.string(),
+  "role": zod.enum(['admin', 'editor', 'evaluator', 'viewer']),
+  "status": zod.enum(['invited', 'active', 'disabled']),
+  "isOwner": zod.boolean(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+}),
+  "permissions": zod.object({
+  "manageUsers": zod.boolean(),
+  "editEmployees": zod.boolean(),
+  "writeEvaluations": zod.boolean(),
+  "deleteEvaluations": zod.boolean(),
+  "viewReports": zod.boolean(),
+  "exportReports": zod.boolean()
+})
+})
+
+
+export const ListAccessUsersResponseItem = zod.object({
+  "id": zod.int(),
+  "email": zod.string(),
+  "name": zod.string(),
+  "role": zod.enum(['admin', 'editor', 'evaluator', 'viewer']),
+  "status": zod.enum(['invited', 'active', 'disabled']),
+  "isOwner": zod.boolean(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+})
+export const ListAccessUsersResponse = zod.array(ListAccessUsersResponseItem)
+
+
+export const inviteAccessUserBodyEmailMax = 254;
+
+export const inviteAccessUserBodyNameMax = 120;
+
+
+
+export const InviteAccessUserBody = zod.object({
+  "email": zod.email().max(inviteAccessUserBodyEmailMax),
+  "name": zod.string().min(1).max(inviteAccessUserBodyNameMax),
+  "role": zod.enum(['editor', 'evaluator', 'viewer'])
+})
+
+export const InviteAccessUserResponse = zod.object({
+  "user": zod.object({
+  "id": zod.int(),
+  "email": zod.string(),
+  "name": zod.string(),
+  "role": zod.enum(['admin', 'editor', 'evaluator', 'viewer']),
+  "status": zod.enum(['invited', 'active', 'disabled']),
+  "isOwner": zod.boolean(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+}),
+  "delivery": zod.enum(['email_sent', 'existing_account']),
+  "message": zod.string()
+})
+
+
+export const UpdateAccessUserParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const UpdateAccessUserBody = zod.object({
+  "role": zod.enum(['editor', 'evaluator', 'viewer']).optional(),
+  "enabled": zod.boolean().optional()
+})
+
+export const UpdateAccessUserResponse = zod.object({
+  "id": zod.int(),
+  "email": zod.string(),
+  "name": zod.string(),
+  "role": zod.enum(['admin', 'editor', 'evaluator', 'viewer']),
+  "status": zod.enum(['invited', 'active', 'disabled']),
+  "isOwner": zod.boolean(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+})
+
+
+export const ResendAccessInvitationParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const ResendAccessInvitationResponse = zod.object({
+  "user": zod.object({
+  "id": zod.int(),
+  "email": zod.string(),
+  "name": zod.string(),
+  "role": zod.enum(['admin', 'editor', 'evaluator', 'viewer']),
+  "status": zod.enum(['invited', 'active', 'disabled']),
+  "isOwner": zod.boolean(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+}),
+  "delivery": zod.enum(['email_sent', 'existing_account']),
+  "message": zod.string()
+})
+
+
 export const ReorderEmployeesBody = zod.object({
   "employeeIds": zod.array(zod.int())
 })

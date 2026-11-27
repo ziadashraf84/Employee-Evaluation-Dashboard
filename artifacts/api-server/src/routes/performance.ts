@@ -8,6 +8,7 @@ import {
   SaveEvaluationResponse, UpdateEvaluationResponse, GetReportQueryParams, GetReportResponse,
   ReorderEmployeesBody, ReorderEmployeesResponse, GetStatisticsResponse,
 } from "@workspace/api-zod";
+import { requirePermission } from "../middlewares/access";
 
 const router: IRouter = Router();
 const today = () => new Intl.DateTimeFormat("en-CA", {
@@ -23,7 +24,7 @@ async function applyOrder(tx: Pick<typeof db, "update">, ids: number[]) {
     await tx.update(employeesTable).set({ sortOrder }).where(eq(employeesTable.id, id));
   }
 }
-router.put("/employees/order", async (req, res): Promise<void> => {
+router.put("/employees/order", requirePermission("editEmployees"), async (req, res): Promise<void> => {
   const parsed = ReorderEmployeesBody.safeParse(req.body);
   if (!parsed.success || new Set(parsed.data.employeeIds).size !== parsed.data.employeeIds.length) {
     res.status(400).json({ error: "Supply each active employee exactly once." }); return;
@@ -60,7 +61,7 @@ router.get("/employees", async (_req, res): Promise<void> => {
   res.setHeader("Cache-Control", "no-store");
   res.json(ListEmployeesResponse.parse(await db.select().from(employeesTable).where(eq(employeesTable.archived, false)).orderBy(employeesTable.sortOrder, employeesTable.id)));
 });
-router.post("/employees", async (req, res): Promise<void> => {
+router.post("/employees", requirePermission("editEmployees"), async (req, res): Promise<void> => {
   const parsed = CreateEmployeeBody.safeParse(req.body);
   if (!parsed.success || !parsed.data.name.trim()) {
     res.status(400).json({ error: "Enter a valid employee name, shift and position." }); return;
@@ -77,7 +78,7 @@ router.post("/employees", async (req, res): Promise<void> => {
   });
   res.status(201).json(CreateEmployeeResponse.parse(employee));
 });
-router.put("/employees/:id", async (req, res): Promise<void> => {
+router.put("/employees/:id", requirePermission("editEmployees"), async (req, res): Promise<void> => {
   const params = UpdateEmployeeParams.safeParse(req.params);
   const parsed = UpdateEmployeeBody.safeParse(req.body);
   if (!params.success || !parsed.success || !parsed.data.name.trim()) {
@@ -98,7 +99,7 @@ router.put("/employees/:id", async (req, res): Promise<void> => {
   if (!employee) { res.status(404).json({ error: "Employee not found." }); return; }
   res.json(UpdateEmployeeResponse.parse(employee));
 });
-router.delete("/employees/:id", async (req, res): Promise<void> => {
+router.delete("/employees/:id", requirePermission("editEmployees"), async (req, res): Promise<void> => {
   const params = DeleteEmployeeParams.safeParse(req.params);
   if (!params.success) { res.status(400).json({ error: "Invalid employee ID." }); return; }
   const deleted = await db.transaction(async (tx) => {
@@ -108,7 +109,7 @@ router.delete("/employees/:id", async (req, res): Promise<void> => {
   if (!deleted.length) { res.status(404).json({ error: "Employee not found." }); return; }
   res.status(204).end();
 });
-router.post("/evaluations", async (req, res): Promise<void> => {
+router.post("/evaluations", requirePermission("writeEvaluations"), async (req, res): Promise<void> => {
   const parsed = SaveEvaluationBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: "Criteria must be between 0 and 5. Tasks and tickets must be nonnegative integers." }); return; }
   const [employee] = await db.select().from(employeesTable).where(and(eq(employeesTable.id, parsed.data.employeeId), eq(employeesTable.archived, false)));
@@ -119,7 +120,7 @@ router.post("/evaluations", async (req, res): Promise<void> => {
   }).returning();
   res.json(SaveEvaluationResponse.parse(evaluation));
 });
-router.put("/evaluations/:id", async (req, res): Promise<void> => {
+router.put("/evaluations/:id", requirePermission("writeEvaluations"), async (req, res): Promise<void> => {
   const params = UpdateEvaluationParams.safeParse(req.params);
   const parsed = UpdateEvaluationBody.safeParse(req.body);
   if (!params.success || !parsed.success) { res.status(400).json({ error: "Invalid evaluation values." }); return; }
@@ -132,7 +133,7 @@ router.put("/evaluations/:id", async (req, res): Promise<void> => {
   }).where(eq(evaluationsTable.id, params.data.id)).returning();
   res.json(UpdateEvaluationResponse.parse(evaluation));
 });
-router.delete("/evaluations/:id", async (req, res): Promise<void> => {
+router.delete("/evaluations/:id", requirePermission("deleteEvaluations"), async (req, res): Promise<void> => {
   const params = DeleteEvaluationParams.safeParse(req.params);
   if (!params.success) { res.status(400).json({ error: "Invalid evaluation ID." }); return; }
   const [existing] = await db.select().from(evaluationsTable).where(eq(evaluationsTable.id, params.data.id));

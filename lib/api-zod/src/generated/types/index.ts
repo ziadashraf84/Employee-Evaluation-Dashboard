@@ -6,6 +6,16 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './accessInvitationInput';
+export * from './accessInvitationResult';
+export * from './accessInvitationResultDelivery';
+export * from './accessPermissions';
+export * from './accessRole';
+export * from './accessUser';
+export * from './accessUserStatus';
+export * from './accessUserUpdate';
+export * from './assignableRole';
+export * from './currentAccess';
 export * from './employee';
 export * from './employeeInput';
 export * from './employeeInputShift';
