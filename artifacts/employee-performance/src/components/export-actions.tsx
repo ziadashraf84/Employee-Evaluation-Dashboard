@@ -4,15 +4,18 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { downloadText } from '@/lib/perf';
+import { requestPrint, trackEvent } from '@/lib/analytics';
 
 type Props = { getCsv: () => string; fileName: string; periodLabel: string; disabled?: boolean; docLabel?: string; docTitle?: string };
 
 export function ExportActions({ getCsv, fileName, periodLabel, disabled, docLabel = 'report', docTitle = 'Monthly performance report' }: Props) {
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
+  const documentType = docLabel === 'schedule' ? 'schedule' : 'report';
 
   const download = () => {
     downloadText(getCsv(), fileName);
+    trackEvent('export_requested', { document_type: documentType, format: 'csv' });
     toast({ title: 'CSV file downloaded', description: fileName });
   };
 
@@ -22,20 +25,22 @@ export function ExportActions({ getCsv, fileName, periodLabel, disabled, docLabe
     if (nav.share && nav.canShare?.({ files: [file] })) {
       try {
         await nav.share({ files: [file], title: `${docTitle}: ${periodLabel}`, text: `${docTitle}: ${periodLabel}` });
+        trackEvent('share_completed', { document_type: documentType, method: 'native' });
         return;
       } catch (e) {
         if (e instanceof DOMException && e.name === 'AbortError') return;
       }
     }
     setOpen(true);
+    trackEvent('share_fallback_shown', { document_type: documentType });
   };
 
   return (
     <div className="no-print flex flex-wrap gap-1.5">
-      <Button variant="outline" size="sm" onClick={() => window.print()} disabled={disabled} data-testid="button-print">
+      <Button variant="outline" size="sm" onClick={() => requestPrint(documentType)} disabled={disabled} data-testid="button-print">
         <Printer className="size-4" /> Print
       </Button>
-      <Button variant="outline" size="sm" onClick={() => window.print()} disabled={disabled} data-testid="button-pdf" title="Opens the print dialog. Choose Save as PDF as the destination.">
+      <Button variant="outline" size="sm" onClick={() => requestPrint(documentType, 'pdf')} disabled={disabled} data-testid="button-pdf" title="Opens the print dialog. Choose Save as PDF as the destination.">
         <FileText className="size-4" /> PDF via print
       </Button>
       <Button variant="outline" size="sm" onClick={download} disabled={disabled} data-testid="button-csv">

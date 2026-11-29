@@ -48,6 +48,8 @@ Deletion first commits a denied state, then removes the Clerk account and access
 
 ## Verification
 
+- `node scripts/analytics.test.mjs` — missing/blocked/rejecting trackers cannot break actions; fixed event metadata and print behavior remain intact.
+
 - `node scripts/schedule-validation.test.mjs` — calendar bounds, leap months, overnight hours and duplicate/date validation without sign-in fixtures.
 - `node scripts/schedule-calendar.test.mjs` — weekday alignment, independent days off, overrides, overnight durations and complete formula-safe CSV.
 - `node scripts/schedule-api.test.mjs` — development-only monthly persistence, day overrides, role enforcement, archived roster retention and concurrent revision protection, with exact fixture cleanup.
@@ -65,6 +67,10 @@ Deletion first commits a denied state, then removes the Clerk account and access
 ## User preferences
 
 _Populate as you build — explicit user instructions worth remembering across sessions._
+
+## Custom analytics
+
+Replit injects the analytics tracker when enabled in Publishing; do not add a tracker script, website ID or analytics secrets. Custom events use the shared typed wrapper and fixed dimensions only: employee changes, successful evaluation saves/deletions, successful monthly schedule saves, export requests and sharing outcomes. Never send employee/account names, emails, IDs, evaluation scores, schedule contents, filenames, filters or free-form text. Saves are tracked only after API success. Print/PDF and CSV events measure requests, not completed file saves; native sharing measures successful browser handoff, not delivery. Cancelled native shares do not count as completed shares. These events are best-effort product metrics, not a security audit log; absent trackers and tracker failures must not affect business actions.
 
 ## Gotchas
 

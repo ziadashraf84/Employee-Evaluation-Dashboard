@@ -1,3 +1,4 @@
+import { requestPrint } from '@/lib/analytics';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearch } from 'wouter';
 import { useGetReport, getGetReportQueryKey, useGetReportDates, getGetReportDatesQueryKey, type Evaluation } from '@workspace/api-client-react';
@@ -55,7 +56,7 @@ export default function HistoryPage() {
           <p className="text-sm text-muted-foreground no-print">Past records are kept permanently for viewing and printing. Today's evaluation can be edited from the monthly report.</p>
           <p className="text-sm text-muted-foreground" data-testid="text-archive-scope">{scope}</p>
         </div>
-        <Button variant="outline" size="sm" className="no-print" onClick={() => window.print()} disabled={!report.data || groups.length === 0} data-testid="button-print-archive">
+        <Button variant="outline" size="sm" className="no-print" onClick={() => requestPrint('archive')} disabled={!report.data || groups.length === 0} data-testid="button-print-archive">
           <Printer className="size-4" /> Print selection
         </Button>
       </div>
