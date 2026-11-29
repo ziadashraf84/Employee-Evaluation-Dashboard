@@ -18,6 +18,7 @@ import {
   monthDays, normalize, shiftDuration, shiftHoursValid, shiftOf, type Assignment, type ShiftKey,
 } from '@/lib/schedule';
 import { cn } from '@/lib/utils';
+import { trackEvent } from '@/lib/analytics';
 
 type Brush = Assignment | 'reset';
 type View = 'all' | ShiftKey;
@@ -117,6 +118,7 @@ export default function SchedulePage() {
     setSaveError(null);
     try {
       const saved = await save.mutateAsync({ month: m, data: { revision: draft.revision, shifts: draft.shifts, employees: draft.employees.map(normalize) } });
+      trackEvent('schedule_saved', { mode: draft.revision === 0 ? 'created' : 'updated' });
       setDrafts((p) => ({ ...p, [m]: saved }));
       setBases((p) => ({ ...p, [m]: saved }));
       qc.setQueryData(getGetMonthlyScheduleQueryKey({ month: m }), saved);

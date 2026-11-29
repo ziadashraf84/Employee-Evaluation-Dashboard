@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { trackEvent } from '@/lib/analytics';
 import {
   useCreateEmployee, useUpdateEmployee, useDeleteEmployee, useReorderEmployees,
   useSaveEvaluation, useUpdateEvaluation, useDeleteEvaluation,
@@ -17,15 +18,22 @@ function useInvalidate() {
 
 export function usePerfMutations() {
   const inv = useInvalidate();
-  const opts = { mutation: { onSuccess: inv } };
+  const employeeOpts = (action: 'created' | 'updated' | 'archived' | 'reordered') => ({
+    mutation: { onSuccess: () => { trackEvent('employee_changed', { action }); inv(); } },
+  });
+  const evaluationOpts = (mode: 'upsert' | 'update') => ({
+    mutation: { onSuccess: () => { trackEvent('evaluation_saved', { mode }); inv(); } },
+  });
   return {
-    createEmployee: useCreateEmployee(opts),
-    updateEmployee: useUpdateEmployee(opts),
-    deleteEmployee: useDeleteEmployee(opts),
-    reorderEmployees: useReorderEmployees(opts),
-    saveEvaluation: useSaveEvaluation(opts),
-    updateEvaluation: useUpdateEvaluation(opts),
-    deleteEvaluation: useDeleteEvaluation(opts),
+    createEmployee: useCreateEmployee(employeeOpts('created')),
+    updateEmployee: useUpdateEmployee(employeeOpts('updated')),
+    deleteEmployee: useDeleteEmployee(employeeOpts('archived')),
+    reorderEmployees: useReorderEmployees(employeeOpts('reordered')),
+    saveEvaluation: useSaveEvaluation(evaluationOpts('upsert')),
+    updateEvaluation: useUpdateEvaluation(evaluationOpts('update')),
+    deleteEvaluation: useDeleteEvaluation({ mutation: { onSuccess: () => {
+      trackEvent('evaluation_deleted', { source: 'report' }); inv();
+    } } }),
   };
 }
 

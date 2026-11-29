@@ -1,3 +1,4 @@
+import { requestPrint } from '@/lib/analytics';
 import { useMemo, useState } from 'react';
 import { Link } from 'wouter';
 import { useGetStatistics, getGetStatisticsQueryKey } from '@workspace/api-client-react';
@@ -67,7 +68,7 @@ export default function StatisticsPage() {
               >{r.label}</button>
             ))}
           </div>
-          <Button variant="outline" size="sm" onClick={() => window.print()} disabled={!list.length} data-testid="button-print-statistics">
+          <Button variant="outline" size="sm" onClick={() => requestPrint('statistics')} disabled={!list.length} data-testid="button-print-statistics">
             <Printer className="size-4" /> Print
           </Button>
         </div>
