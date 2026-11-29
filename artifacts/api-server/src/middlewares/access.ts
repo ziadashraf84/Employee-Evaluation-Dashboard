@@ -1,13 +1,14 @@
 import type { RequestHandler, Response } from "express";
 import { clerkClient, getAuth } from "@clerk/express";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db, accessUsersTable, type AccessUserRow } from "@workspace/db";
 import { getClerkProxyHost } from "./clerkProxyMiddleware";
 import { permissionsFor, type Permission } from "../lib/access-policy";
 import { isClerkNotFound } from "../lib/clerk-errors";
+import { coordinateAccess, emailKey, identityKey, identityRealm } from "../lib/access-coordination";
 
 export const currentAccessUser = (res: Response) => res.locals.accessUser as AccessUserRow;
-export const identityRealm = process.env.NODE_ENV === "production" ? "production" : "development";
+export { identityRealm };
 
 // Verifying identity is deliberately separate from approving workspace access.
 export const requireIdentity: RequestHandler = async (req, res, next) => {
@@ -32,12 +33,18 @@ export const requireIdentity: RequestHandler = async (req, res, next) => {
   ));
   let user: AccessUserRow | undefined = initial;
   if (!user || user.status === "invited") {
-    const resolved = await db.transaction(async (tx) => {
-      await tx.execute(sql`select pg_advisory_xact_lock(884823)`);
+    const userId = auth.userId;
+    const resolved = await coordinateAccess([identityKey(userId)], async (tx, guard) => {
+      // A queued request may already have been bound. Read fresh permissions,
+      // not a cached decision, and avoid another provider call in that case.
+      const [current] = await tx.select().from(accessUsersTable).where(and(
+        eq(accessUsersTable.clerkUserId, userId), eq(accessUsersTable.clerkRealm, identityRealm),
+      ));
+      if (current && current.status !== "invited") return { kind: "user" as const, user: current };
       // Verify inside the same lock as deletion. A cached session/JWT must not
       // recreate a deleted identity using a provider lookup made before delete.
       let identity: Awaited<ReturnType<typeof clerkClient.users.getUser>>;
-      try { identity = await clerkClient.users.getUser(auth.userId); }
+      try { identity = await guard.provider(() => clerkClient.users.getUser(userId)); }
       catch (error) {
         if (isClerkNotFound(error)) return { kind: "missing" as const };
         throw error;
@@ -45,6 +52,7 @@ export const requireIdentity: RequestHandler = async (req, res, next) => {
       const primary = identity.emailAddresses.find(e => e.id === identity.primaryEmailAddressId);
       if (!primary || primary.verification?.status !== "verified") return { kind: "unverified" as const };
       const email = primary.emailAddress.trim().toLowerCase();
+      await guard.lock([emailKey(email)]);
       const [existing] = await tx.select().from(accessUsersTable).where(eq(accessUsersTable.email, email));
       if (!existing) {
         const name = [identity.firstName, identity.lastName].filter(Boolean).join(" ").trim() || identity.username || email.split("@")[0];

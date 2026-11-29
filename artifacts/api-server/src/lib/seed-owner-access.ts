@@ -1,6 +1,7 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db, accessUsersTable } from "@workspace/db";
 import { logger } from "./logger";
+import { coordinateAccess, emailKey, ownerBootstrapKey } from "./access-coordination";
 
 /**
  * Runs in BOTH environments, never copies Clerk IDs between them.
@@ -13,8 +14,7 @@ export async function seedOwnerAccess() {
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new Error("APP_OWNER_EMAIL must contain the owner's verified sign-in email.");
   }
-  await db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(884823)`);
+  await coordinateAccess([ownerBootstrapKey, emailKey(email)], async (tx) => {
     const [owner] = await tx.select().from(accessUsersTable).where(eq(accessUsersTable.isOwner, true));
     if (owner) return;
     await tx.insert(accessUsersTable).values({

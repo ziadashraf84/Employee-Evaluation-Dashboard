@@ -99,12 +99,16 @@ paths:
   /statistics:
     get:
       operationId: getStatistics
+      description: Filters raw evaluation dates before aggregation. Bounded ranges include one preceding calendar month for comparisons. Current Riyadh month is excluded.
+      parameters:
+        - { name: range, in: query, schema: { type: string, enum: ["6", "12", all], default: "12" } }
       responses:
         "200":
           description: Previous calendar months with recorded evaluations; mean of employee monthly mean scores
           content:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/MonthlyStatistic" } }
+        "400": { description: Invalid statistics range }
   /employees:
     get:
       operationId: listEmployees
@@ -185,6 +189,7 @@ paths:
   /report:
     get:
       operationId: getReport
+      description: Returns details for the supplied month and/or exact date. If neither is supplied, defaults to the current calendar month in Asia/Riyadh; never implicitly returns all history.
       parameters:
         - { name: month, in: query, schema: { type: string } }
         - { name: date, in: query, schema: { type: string } }
@@ -195,6 +200,21 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Report" }
+        "400": { description: Invalid report filters }
+  /report/dates:
+    get:
+      operationId: getReportDates
+      description: Lightweight distinct evaluation dates for a month and shift, including archived employees, without evaluation details.
+      parameters:
+        - { name: month, in: query, required: true, schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' } }
+        - { name: shift, in: query, schema: { type: string, enum: [all, morning, evening, night] } }
+      responses:
+        "200":
+          description: Recorded dates in descending order
+          content:
+            application/json:
+              schema: { type: array, items: { type: string } }
+        "400": { description: Invalid month or shift }
   /healthz:
     get:
       operationId: healthCheck

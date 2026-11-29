@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearch } from 'wouter';
-import { useGetReport, getGetReportQueryKey, type Evaluation } from '@workspace/api-client-react';
+import { useGetReport, getGetReportQueryKey, useGetReportDates, getGetReportDatesQueryKey, type Evaluation } from '@workspace/api-client-react';
 import { Lock, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FiltersBar } from '@/components/filters-bar';
@@ -22,12 +22,14 @@ export default function HistoryPage() {
   useEffect(() => { if (isMonth(qMonth)) setMonth(qMonth); }, [qMonth]);
   const [shift, setShift] = useState<ShiftFilter>('all');
   const [search, setSearch] = useState('');
-  const params = { month, shift };
+  const params = { month, shift, ...(day === 'all' ? {} : { date: day }) };
   const report = useGetReport(params, { query: { queryKey: getGetReportQueryKey(params), refetchInterval: REFETCH_MS } });
+  const dateParams = { month, shift };
+  const recordedDates = useGetReportDates(dateParams, { query: { queryKey: getGetReportDatesQueryKey(dateParams), refetchInterval: REFETCH_MS } });
 
   const changeMonth = (m: string) => { setMonth(m); setDay('all'); };
   const empById = useMemo(() => new Map((report.data?.employees ?? []).map((e) => [e.id, e])), [report.data]);
-  const dates = useMemo(() => [...new Set((report.data?.evaluations ?? []).map((e) => e.date))].sort().reverse(), [report.data]);
+  const dates = recordedDates.data ?? [];
   const groups = useMemo(() => {
     const evs = (report.data?.evaluations ?? [])
       .filter((e) => empById.has(e.employeeId) && matchSearch(empById.get(e.employeeId)!.name, search))
@@ -78,8 +80,8 @@ export default function HistoryPage() {
       </div>
       <div className="print-only text-[9px]">Printed: {riyadhToday()} · Read-only archive</div>
 
-      {report.isError ? (
-        <ErrorPanel error={report.error} onRetry={() => report.refetch()} />
+      {report.isError || recordedDates.isError ? (
+        <ErrorPanel error={report.error ?? recordedDates.error} onRetry={() => { report.refetch(); recordedDates.refetch(); }} />
       ) : report.isLoading ? (
         <TableSkeleton />
       ) : groups.length === 0 ? (

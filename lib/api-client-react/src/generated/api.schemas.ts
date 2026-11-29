@@ -189,6 +189,19 @@ export interface HealthStatus {
   status: string;
 }
 
+export type GetStatisticsParams = {
+range?: GetStatisticsRange;
+};
+
+export type GetStatisticsRange = typeof GetStatisticsRange[keyof typeof GetStatisticsRange];
+
+
+export const GetStatisticsRange = {
+  NUMBER_6: '6',
+  NUMBER_12: '12',
+  all: 'all',
+} as const;
+
 export type GetReportParams = {
 month?: string;
 date?: string;
@@ -199,6 +212,24 @@ export type GetReportShift = typeof GetReportShift[keyof typeof GetReportShift];
 
 
 export const GetReportShift = {
+  all: 'all',
+  morning: 'morning',
+  evening: 'evening',
+  night: 'night',
+} as const;
+
+export type GetReportDatesParams = {
+/**
+ * @pattern ^\d{4}-(0[1-9]|1[0-2])$
+ */
+month: string;
+shift?: GetReportDatesShift;
+};
+
+export type GetReportDatesShift = typeof GetReportDatesShift[keyof typeof GetReportDatesShift];
+
+
+export const GetReportDatesShift = {
   all: 'all',
   morning: 'morning',
   evening: 'evening',
