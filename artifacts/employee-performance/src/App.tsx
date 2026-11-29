@@ -13,6 +13,7 @@ import EmployeesPage from '@/pages/employees';
 import HistoryPage from '@/pages/history';
 import StatisticsPage from '@/pages/statistics';
 import UsersPage from '@/pages/users';
+import SchedulePage from '@/pages/schedule';
 import { AppShell } from '@/components/app-shell';
 import { AccessRestricted, AuthCenter, AuthLoading, LandingPage, type RestrictedReason } from '@/components/auth-screens';
 import { AccessProvider, useAccess } from '@/hooks/use-access';
@@ -230,13 +231,13 @@ function ClerkProviderWithRoutes() {
       localization={{
         signIn: {
           start: {
-            title: 'Sign in to Ada',
+            title: 'Sign in to Ashraf Mansour',
             subtitle: 'Use your registered email address',
           },
         },
         signUp: {
           start: {
-            title: 'Create your Ada account',
+            title: 'Create your Ashraf Mansour account',
             subtitle: 'Verify your email, then wait for administrator approval',
           },
         },
@@ -254,6 +255,7 @@ function ClerkProviderWithRoutes() {
             <Route path="/report"><Protected><ReportPage /></Protected></Route>
             <Route path="/employees"><Protected><EmployeesPage /></Protected></Route>
             <Route path="/history"><Protected><HistoryPage /></Protected></Route>
+            <Route path="/schedule"><Protected><SchedulePage /></Protected></Route>
             <Route path="/statistics"><Protected><StatisticsPage /></Protected></Route>
             <Route path="/users"><Protected><AdminOnly><UsersPage /></AdminOnly></Protected></Route>
             <Route><Protected><NotFound /></Protected></Route>

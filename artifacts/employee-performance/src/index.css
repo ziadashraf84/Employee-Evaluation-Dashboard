@@ -415,3 +415,25 @@ body{background-image:radial-gradient(hsl(206 30% 80% / .35) 1px,transparent 1px
   .print-break{break-before:page}
   .hbar-chunk + .hbar-chunk{break-before:page}
 }
+/* Monthly schedule */
+.cell-morning{background:hsl(50 96% 58%);color:hsl(40 70% 16%)}
+.cell-evening{background:hsl(140 34% 76%);color:hsl(150 50% 16%)}
+.cell-night{background:hsl(210 62% 52%);color:hsl(40 40% 98%)}
+.cell-off{background:hsl(4 72% 52%);color:hsl(40 40% 98%)}
+.cell-vacation{background:repeating-linear-gradient(135deg,hsl(270 30% 86%) 0 4px,hsl(270 30% 92%) 4px 8px);color:hsl(270 40% 26%)}
+.shift-edge-morning{border-left-color:hsl(50 96% 50%)}
+.shift-edge-evening{border-left-color:hsl(140 34% 55%)}
+.shift-edge-night{border-left-color:hsl(210 62% 52%)}
+.group-head{background:hsl(var(--muted))}
+.roster th,.roster td{border:1px solid hsl(var(--border))}
+.sched-cell{position:relative;display:grid;place-items:center;width:2rem;height:1.75rem;font-family:var(--app-font-mono);font-weight:700;font-size:11px;transition:transform .1s}
+.sched-cell:not(:disabled):hover{transform:scale(1.12);z-index:2;outline:2px solid hsl(var(--foreground))}
+.sched-cell.is-override::after{content:'';position:absolute;top:0;right:0;border-style:solid;border-width:0 6px 6px 0;border-color:transparent hsl(210 45% 14%) transparent transparent}
+@media print{
+  .screen-only{display:none!important}
+  .schedule-print .sched-print-table{font-size:6.5pt;margin-top:4pt}
+  .schedule-print .sched-print-table td,.schedule-print .sched-print-table th{padding:1pt;text-align:center}
+  .schedule-print .sched-print-table td:first-child{text-align:left}
+  .schedule-print .print-group{break-before:page}
+  .schedule-print .print-legend{font-size:7pt}
+}

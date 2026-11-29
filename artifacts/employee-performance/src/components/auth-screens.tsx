@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 export const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 export function BrandMark({ className = 'size-9' }: { className?: string }) {
-  return <img src={`${basePath}/logo.svg`} alt="Ada" className={className} />;
+  return <img src={`${basePath}/logo.svg`} alt="Ashraf Mansour" className={className} />;
 }
 
 function Frame({ children }: { children: ReactNode }) {
@@ -19,7 +19,7 @@ function Frame({ children }: { children: ReactNode }) {
           <Link href="/" className="flex items-center gap-2.5" data-testid="link-landing-home">
             <BrandMark />
             <span className="leading-tight">
-              <span className="block font-display text-lg font-bold">Ada</span>
+              <span className="block font-display text-lg font-bold">Ashraf Mansour</span>
               <span className="block text-[11px] opacity-70">Supervisor evaluation ledger</span>
             </span>
           </Link>
@@ -42,7 +42,7 @@ export function LandingPage() {
             Every shift, <span className="text-primary">on the record.</span>
           </h1>
           <p className="text-muted-foreground mt-5 max-w-lg text-[15px] leading-relaxed">
-            Ada is the evaluation ledger supervisors keep for their teams: daily scores, monthly reports and a read-only archive.
+            Ashraf Mansour is the evaluation ledger supervisors keep for their teams: daily scores, monthly reports and a read-only archive.
             Create an account and verify your email, then wait for your administrator to approve access and assign your role.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
@@ -104,13 +104,13 @@ export function AccessRestricted({ reason, onRetry, retrying }: { reason: Restri
   const { user } = useUser();
   const email = user?.primaryEmailAddress?.emailAddress;
   const copy: Record<RestrictedReason, { t: string; d: string }> = {
-    unknown: { t: 'Access requires administrator approval', d: 'Your account does not currently have approved access. Contact your Ada administrator if this continues.' },
+    unknown: { t: 'Access requires administrator approval', d: 'Your account does not currently have approved access. Contact your Ashraf Mansour administrator if this continues.' },
     pending: { t: 'Awaiting administrator approval', d: 'Your verified account is registered and awaiting review. An administrator must activate it and assign a role. You cannot view employee data, reports or statistics until then. This page checks your approval status automatically.' },
     unverified: { t: 'Verify your email address', d: 'Complete email verification in your account registration before requesting access, then try again.' },
     disabled: { t: 'Access has been disabled', d: 'An administrator has turned off access for this account. Contact your administrator if you believe this is a mistake.' },
     removed: { t: 'Your account has been removed', d: 'Your account was removed or is pending permanent deletion. Sign out. Once deletion is complete you may create a new account with the same email; it must verify its email and await administrator approval. Contact your administrator if deletion is still incomplete.' },
     session: { t: 'Your session has ended', d: 'Sign out, then sign in again. If an administrator permanently deleted your account, you will need to create a new account and wait for approval.' },
-    error: { t: 'Access could not be confirmed', d: 'Ada could not verify your permissions right now. No data is shown until access is confirmed. Try again in a moment.' },
+    error: { t: 'Access could not be confirmed', d: 'Ashraf Mansour could not verify your permissions right now. No data is shown until access is confirmed. Try again in a moment.' },
   };
   const c = copy[reason];
   return (

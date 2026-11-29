@@ -189,6 +189,96 @@ export interface HealthStatus {
   status: string;
 }
 
+export type ScheduleShiftKey = typeof ScheduleShiftKey[keyof typeof ScheduleShiftKey];
+
+
+export const ScheduleShiftKey = {
+  morning: 'morning',
+  evening: 'evening',
+  night: 'night',
+} as const;
+
+export interface ScheduleShift {
+  key: ScheduleShiftKey;
+  /** @pattern ^([01]\d|2[0-3]):[0-5]\d$ */
+  startTime: string;
+  /** @pattern ^([01]\d|2[0-3]):[0-5]\d$ */
+  endTime: string;
+}
+
+export type ScheduleOverrideAssignment = typeof ScheduleOverrideAssignment[keyof typeof ScheduleOverrideAssignment];
+
+
+export const ScheduleOverrideAssignment = {
+  morning: 'morning',
+  evening: 'evening',
+  night: 'night',
+  off: 'off',
+  vacation: 'vacation',
+} as const;
+
+export interface ScheduleOverride {
+  /**
+     * @minimum 1
+     * @maximum 31
+     */
+  day: number;
+  assignment: ScheduleOverrideAssignment;
+}
+
+export type ScheduleEmployeeDefaultShift = typeof ScheduleEmployeeDefaultShift[keyof typeof ScheduleEmployeeDefaultShift];
+
+
+export const ScheduleEmployeeDefaultShift = {
+  morning: 'morning',
+  evening: 'evening',
+  night: 'night',
+} as const;
+
+export interface ScheduleEmployee {
+  /** @minimum 1 */
+  employeeId: number;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name: string;
+  defaultShift: ScheduleEmployeeDefaultShift;
+  /**
+     * @maxItems 7
+     * @items.minimum 0
+     * @items.maximum 6
+     */
+  weeklyDaysOff: number[];
+  /** @maxItems 31 */
+  overrides: ScheduleOverride[];
+}
+
+export interface MonthlyScheduleInput {
+  /** @minimum 0 */
+  revision: number;
+  /**
+     * @minItems 3
+     * @maxItems 3
+     */
+  shifts: ScheduleShift[];
+  /** @maxItems 2000 */
+  employees: ScheduleEmployee[];
+}
+
+export type MonthlySchedule = MonthlyScheduleInput & ({
+  month: string;
+  /** @nullable */
+  updatedAt: string | null;
+});
+
+export type GetMonthlyScheduleParams = {
+/**
+ * @pattern ^\d{4}-(0[1-9]|1[0-2])$
+ */
+month: string;
+};
+
 export type GetStatisticsParams = {
 range?: GetStatisticsRange;
 };

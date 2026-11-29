@@ -1,4 +1,4 @@
-# Ada — Employee Performance
+# Ashraf Mansour — Employee Performance
 
 منصة عربية لإدارة الموظفين والتقييمات اليومية، وإصدار تقرير شهري برسم بياني وطباعة وتصدير ومشاركة.
 
@@ -32,6 +32,8 @@ _Populate as you build — non-obvious choices a reader couldn't infer from the 
 
 English LTR interface with employee/shift management and saved custom roster order. Numeric daily evaluations use the automatic Riyadh date; only today's records can be edited or deleted. The archive is read-only with month/day selection and printing. Removing an employee archives their roster entry and preserves evaluations. Monthly reports use the same employee order for chart, table, entry list and CSV. Previous-month statistics exclude the current calendar month and average the per-employee monthly mean scores. Print-only landscape tables repeat headers and paginate without clipping columns; full-name horizontal charts paginate separately. PDF is saved through the browser print dialog.
 
+Monthly Schedule is a separate planning page with morning/evening/night groups, monthly working hours, independent employee weekly days off and date-specific shift/off/vacation overrides. Each saved month preserves its roster and name snapshots, even after employee archival. Admin/editor may edit schedules; all approved roles may read and export. Saves use optimistic revisions: stale saves return 409 rather than overwrite another editor. A new month begins as an unsaved draft from active employees, without assumed weekly days off. Print/PDF, CSV and file sharing include shift hours and the assignment legend. Production schema updates remain managed by Publishing, never application startup DDL.
+
 ## Authentication and access
 
 Replit-managed Clerk verifies identity; PostgreSQL access grants enforce permissions on every API request. Registration is open: the first signed-in request with a verified primary email creates an idempotent `pending` request, never active access. A dormant viewer role on a pending row grants no permissions. Only an admin can activate the account, and activation must include an explicit editor/evaluator/viewer role. Assigning a role alone does not activate it. Existing active accounts keep their approvals. Editor manages business data; evaluator enters/updates today's evaluations; viewer reads only. All approved roles can print, download and share reports. History is read-only for every role.
@@ -45,6 +47,10 @@ Pending users see an approval waiting screen that refreshes every 15 seconds; da
 Deletion first commits a denied state, then removes the Clerk account and access row under the same identity-scoped coordination as JIT identity verification. Coordination covers realm/user IDs and canonical-email grant claims in stable order, not a workspace-wide lock. Unknown-user verification must happen inside that boundary, not before it; otherwise an old cached session can recreate the row while deletion finishes. Discovering an earlier lock key requires releasing coordination and re-verifying with the expanded set. Waiting requests release their transaction connections between try-lock attempts. Provider waits are bounded to five seconds per call within a fifteen-second coordination budget; a provider timeout is an uncertain outcome, so deletion remains blocked and retryable. On provider/commit failure, return an explicit error and expose the blocked row as **Deletion incomplete** with **Retry delete**; never report successful deletion or allow self-reapplication. Legacy removed rows are also visible for finishing deletion. An email reused after successful deletion belongs to a new identity that must await fresh admin approval. Resolve copied/unbound IDs in the current Clerk environment by email, never delete another tenant's ID. Clerk keys are managed through the workspace, never copied to source.
 
 ## Verification
+
+- `node scripts/schedule-validation.test.mjs` — calendar bounds, leap months, overnight hours and duplicate/date validation without sign-in fixtures.
+- `node scripts/schedule-calendar.test.mjs` — weekday alignment, independent days off, overrides, overnight durations and complete formula-safe CSV.
+- `node scripts/schedule-api.test.mjs` — development-only monthly persistence, day overrides, role enforcement, archived roster retention and concurrent revision protection, with exact fixture cleanup.
 
 - `node scripts/access-latency.test.mjs` — real PostgreSQL locks with deterministic provider delays: independent accounts, queued-bind lookup reuse, both JIT/deletion race directions, copied realms, linked-identity protections, bounded waits, failure denial and retry. Provider substitution is limited to the generated test bundle, never the running app.
 - `node scripts/access-delete-api.test.mjs` — real Clerk/database deletion, same-email recreation, stale-session denial, fresh approval, legacy retry, realm isolation, retained evaluations and unchanged role/disable controls.

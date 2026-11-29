@@ -1,0 +1,89 @@
+import { Router, type IRouter } from "express";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { db, employeesTable, monthlySchedulesTable } from "@workspace/db";
+import {
+  GetMonthlyScheduleQueryParams, GetMonthlyScheduleResponse,
+  SaveMonthlyScheduleParams, SaveMonthlyScheduleBody, SaveMonthlyScheduleResponse,
+} from "@workspace/api-zod";
+import { requirePermission } from "../middlewares/access";
+import { scheduleMonthDays, scheduleValidationError } from "../lib/schedule-validation";
+
+const router: IRouter = Router();
+const defaultShifts = [
+  { key: "morning", startTime: "08:00", endTime: "16:00" },
+  { key: "evening", startTime: "16:00", endTime: "00:00" },
+  { key: "night", startTime: "00:00", endTime: "08:00" },
+];
+
+router.get("/schedules", async (req, res): Promise<void> => {
+  res.setHeader("Cache-Control", "no-store, private");
+  const params = GetMonthlyScheduleQueryParams.safeParse(req.query);
+  if (!params.success || !scheduleMonthDays(params.data.month)) {
+    res.status(400).json({ error: "Choose a valid month between 1900 and 2100." }); return;
+  }
+  const { month } = params.data;
+  const [saved] = await db.select().from(monthlySchedulesTable).where(eq(monthlySchedulesTable.month, month));
+  if (saved) {
+    res.json(GetMonthlyScheduleResponse.parse({
+      month, revision: saved.revision, ...saved.configuration,
+      updatedAt: saved.updatedAt.toISOString(),
+    }));
+    return;
+  }
+  const active = await db.select().from(employeesTable).where(eq(employeesTable.archived, false))
+    .orderBy(employeesTable.sortOrder, employeesTable.id);
+  res.json(GetMonthlyScheduleResponse.parse({
+    month, revision: 0, updatedAt: null, shifts: defaultShifts,
+    employees: active.map(employee => ({
+      employeeId: employee.id, name: employee.name, defaultShift: employee.shift,
+      weeklyDaysOff: [], overrides: [],
+    })),
+  }));
+});
+
+router.put("/schedules/:month", requirePermission("editEmployees"), async (req, res): Promise<void> => {
+  res.setHeader("Cache-Control", "no-store, private");
+  const params = SaveMonthlyScheduleParams.safeParse(req.params);
+  const body = SaveMonthlyScheduleBody.safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(400).json({ error: "Supply a valid month, three shifts and employee schedule." }); return;
+  }
+  const { month } = params.data;
+  const error = scheduleValidationError(month, body.data);
+  if (error) { res.status(400).json({ error }); return; }
+  const { revision, shifts, employees } = body.data;
+  const result = await db.transaction(async tx => {
+    const [previous] = await tx.select().from(monthlySchedulesTable).where(eq(monthlySchedulesTable.month, month));
+    if ((previous?.revision ?? 0) !== revision) return { kind: "conflict" as const };
+    const previousData = previous ? GetMonthlyScheduleResponse.parse({
+      month, revision: previous.revision, ...previous.configuration, updatedAt: previous.updatedAt.toISOString(),
+    }) : undefined;
+    const previousIds = new Set(previousData?.employees.map(e => e.employeeId));
+    const ids = employees.map(e => e.employeeId);
+    const records = ids.length ? await tx.select({ id: employeesTable.id, archived: employeesTable.archived })
+      .from(employeesTable).where(inArray(employeesTable.id, ids)) : [];
+    const allowed = new Set(records.filter(e => !e.archived || previousIds.has(e.id)).map(e => e.id));
+    if (ids.some(id => !allowed.has(id) && !previousIds.has(id))) return { kind: "invalid" as const };
+    const configuration = { shifts, employees };
+    const [saved] = previous
+      ? await tx.update(monthlySchedulesTable).set({
+        configuration, revision: sql`${monthlySchedulesTable.revision} + 1`, updatedAt: new Date(),
+      }).where(and(eq(monthlySchedulesTable.month, month), eq(monthlySchedulesTable.revision, revision))).returning()
+      : await tx.insert(monthlySchedulesTable).values({ month, revision: 1, configuration })
+        .onConflictDoNothing().returning();
+    if (!saved) return { kind: "conflict" as const };
+    return { kind: "saved" as const, saved };
+  });
+  if (result.kind === "conflict") {
+    res.status(409).json({ error: "This month was changed by another user. Reload the saved schedule before saving again." }); return;
+  }
+  if (result.kind === "invalid") {
+    res.status(400).json({ error: "An employee is missing or archived. Refresh the employee list before adding them." }); return;
+  }
+  res.json(SaveMonthlyScheduleResponse.parse({
+    month, revision: result.saved.revision, ...result.saved.configuration,
+    updatedAt: result.saved.updatedAt.toISOString(),
+  }));
+});
+
+export default router;
