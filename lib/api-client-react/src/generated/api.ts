@@ -34,7 +34,9 @@ import type {
   EmployeeOrderInput,
   Evaluation,
   EvaluationInput,
+  GetReportDatesParams,
   GetReportParams,
+  GetStatisticsParams,
   HealthStatus,
   MonthlyStatistic,
   Report
@@ -706,17 +708,27 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getReorderEmployeesMutationOptions(options), queryClient);
     }
 
-export const getGetStatisticsUrl = () => {
+export const getGetStatisticsUrl = (params?: GetStatisticsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/statistics`
+  return stringifiedParams.length > 0 ? `/api/statistics?${stringifiedParams}` : `/api/statistics`
 }
 
-export const getStatistics = async ( options?: Parameters<typeof customFetch>[1]): Promise<MonthlyStatistic[]> => {
+/**
+ * Filters raw evaluation dates before aggregation. Bounded ranges include one preceding calendar month for comparisons. Current Riyadh month is excluded.
+ */
+export const getStatistics = async (params?: GetStatisticsParams, options?: Parameters<typeof customFetch>[1]): Promise<MonthlyStatistic[]> => {
 
-  return customFetch<MonthlyStatistic[]>(getGetStatisticsUrl(),
+  return customFetch<MonthlyStatistic[]>(getGetStatisticsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -729,23 +741,23 @@ export const getStatistics = async ( options?: Parameters<typeof customFetch>[1]
 
 
 
-export const getGetStatisticsQueryKey = () => {
+export const getGetStatisticsQueryKey = (params?: GetStatisticsParams,) => {
     return [
-    `/api/statistics`
+    `/api/statistics`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getGetStatisticsQueryOptions = <TData = Awaited<ReturnType<typeof getStatistics>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStatistics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetStatisticsQueryOptions = <TData = Awaited<ReturnType<typeof getStatistics>>, TError = ErrorType<void>>(params?: GetStatisticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStatistics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetStatisticsQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getGetStatisticsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStatistics>>> = ({ signal }) => getStatistics({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStatistics>>> = ({ signal }) => getStatistics(params, { signal, ...requestOptions });
 
 
 
@@ -755,11 +767,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetStatisticsQueryResult = NonNullable<Awaited<ReturnType<typeof getStatistics>>>
-export type GetStatisticsQueryError = ErrorType<unknown>
+export type GetStatisticsQueryError = ErrorType<void>
 
 
-export function useGetStatistics<TData = Awaited<ReturnType<typeof getStatistics>>, TError = ErrorType<unknown>>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStatistics>>, TError, TData>> & Pick<
+export function useGetStatistics<TData = Awaited<ReturnType<typeof getStatistics>>, TError = ErrorType<void>>(
+ params: undefined |  GetStatisticsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStatistics>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getStatistics>>,
           TError,
@@ -768,8 +780,8 @@ export function useGetStatistics<TData = Awaited<ReturnType<typeof getStatistics
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetStatistics<TData = Awaited<ReturnType<typeof getStatistics>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStatistics>>, TError, TData>> & Pick<
+export function useGetStatistics<TData = Awaited<ReturnType<typeof getStatistics>>, TError = ErrorType<void>>(
+ params?: GetStatisticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStatistics>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getStatistics>>,
           TError,
@@ -778,17 +790,17 @@ export function useGetStatistics<TData = Awaited<ReturnType<typeof getStatistics
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetStatistics<TData = Awaited<ReturnType<typeof getStatistics>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStatistics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export function useGetStatistics<TData = Awaited<ReturnType<typeof getStatistics>>, TError = ErrorType<void>>(
+ params?: GetStatisticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStatistics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
-export function useGetStatistics<TData = Awaited<ReturnType<typeof getStatistics>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStatistics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export function useGetStatistics<TData = Awaited<ReturnType<typeof getStatistics>>, TError = ErrorType<void>>(
+ params?: GetStatisticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStatistics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getGetStatisticsQueryOptions(options)
+  const queryOptions = getGetStatisticsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -1380,6 +1392,9 @@ export const getGetReportUrl = (params?: GetReportParams,) => {
   return stringifiedParams.length > 0 ? `/api/report?${stringifiedParams}` : `/api/report`
 }
 
+/**
+ * Returns details for the supplied month and/or exact date. If neither is supplied, defaults to the current calendar month in Asia/Riyadh; never implicitly returns all history.
+ */
 export const getReport = async (params?: GetReportParams, options?: Parameters<typeof customFetch>[1]): Promise<Report> => {
 
   return customFetch<Report>(getGetReportUrl(params),
@@ -1402,7 +1417,7 @@ export const getGetReportQueryKey = (params?: GetReportParams,) => {
     }
 
 
-export const getGetReportQueryOptions = <TData = Awaited<ReturnType<typeof getReport>>, TError = ErrorType<unknown>>(params?: GetReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetReportQueryOptions = <TData = Awaited<ReturnType<typeof getReport>>, TError = ErrorType<void>>(params?: GetReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1421,10 +1436,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetReportQueryResult = NonNullable<Awaited<ReturnType<typeof getReport>>>
-export type GetReportQueryError = ErrorType<unknown>
+export type GetReportQueryError = ErrorType<void>
 
 
-export function useGetReport<TData = Awaited<ReturnType<typeof getReport>>, TError = ErrorType<unknown>>(
+export function useGetReport<TData = Awaited<ReturnType<typeof getReport>>, TError = ErrorType<void>>(
  params: undefined |  GetReportParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReport>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getReport>>,
@@ -1434,7 +1449,7 @@ export function useGetReport<TData = Awaited<ReturnType<typeof getReport>>, TErr
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetReport<TData = Awaited<ReturnType<typeof getReport>>, TError = ErrorType<unknown>>(
+export function useGetReport<TData = Awaited<ReturnType<typeof getReport>>, TError = ErrorType<void>>(
  params?: GetReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReport>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getReport>>,
@@ -1444,17 +1459,122 @@ export function useGetReport<TData = Awaited<ReturnType<typeof getReport>>, TErr
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetReport<TData = Awaited<ReturnType<typeof getReport>>, TError = ErrorType<unknown>>(
+export function useGetReport<TData = Awaited<ReturnType<typeof getReport>>, TError = ErrorType<void>>(
  params?: GetReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
-export function useGetReport<TData = Awaited<ReturnType<typeof getReport>>, TError = ErrorType<unknown>>(
+export function useGetReport<TData = Awaited<ReturnType<typeof getReport>>, TError = ErrorType<void>>(
  params?: GetReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetReportQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetReportDatesUrl = (params: GetReportDatesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/report/dates?${stringifiedParams}` : `/api/report/dates`
+}
+
+/**
+ * Lightweight distinct evaluation dates for a month and shift, including archived employees, without evaluation details.
+ */
+export const getReportDates = async (params: GetReportDatesParams, options?: Parameters<typeof customFetch>[1]): Promise<string[]> => {
+
+  return customFetch<string[]>(getGetReportDatesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetReportDatesQueryKey = (params?: GetReportDatesParams,) => {
+    return [
+    `/api/report/dates`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetReportDatesQueryOptions = <TData = Awaited<ReturnType<typeof getReportDates>>, TError = ErrorType<void>>(params: GetReportDatesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReportDates>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReportDatesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReportDates>>> = ({ signal }) => getReportDates(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReportDates>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetReportDatesQueryResult = NonNullable<Awaited<ReturnType<typeof getReportDates>>>
+export type GetReportDatesQueryError = ErrorType<void>
+
+
+export function useGetReportDates<TData = Awaited<ReturnType<typeof getReportDates>>, TError = ErrorType<void>>(
+ params: GetReportDatesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReportDates>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReportDates>>,
+          TError,
+          Awaited<ReturnType<typeof getReportDates>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetReportDates<TData = Awaited<ReturnType<typeof getReportDates>>, TError = ErrorType<void>>(
+ params: GetReportDatesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReportDates>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReportDates>>,
+          TError,
+          Awaited<ReturnType<typeof getReportDates>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetReportDates<TData = Awaited<ReturnType<typeof getReportDates>>, TError = ErrorType<void>>(
+ params: GetReportDatesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReportDates>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetReportDates<TData = Awaited<ReturnType<typeof getReportDates>>, TError = ErrorType<void>>(
+ params: GetReportDatesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReportDates>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetReportDatesQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorPanel, TableSkeleton } from '@/components/states';
 import { HBarChart } from '@/components/hbar-chart';
-import { REFETCH_MS } from '@/hooks/use-perf';
+import { nextStatisticsRefresh, statisticsRangeStart } from '@/lib/statistics-period';
 import { fmt, monthLabel, riyadhToday } from '@/lib/perf';
 import { cn } from '@/lib/utils';
 
@@ -28,10 +28,14 @@ function Card({ label, value, sub, id }: { label: string; value: string; sub?: s
 }
 
 export default function StatisticsPage() {
-  const stats = useGetStatistics({ query: { queryKey: getGetStatisticsQueryKey(), refetchInterval: REFETCH_MS } });
   const [range, setRange] = useState<Range>('12');
+  const params = { range };
+  const stats = useGetStatistics(params, { query: {
+    queryKey: getGetStatisticsQueryKey(params),
+    refetchInterval: () => nextStatisticsRefresh(),
+  } });
   const all = useMemo(() => [...(stats.data ?? [])].sort((a, b) => b.month.localeCompare(a.month)), [stats.data]);
-  const list = range === 'all' ? all : all.slice(0, Number(range));
+  const list = range === 'all' ? all : all.filter(s => s.month >= statisticsRangeStart(riyadhToday(), range));
   const [selected, setSelected] = useState<string | null>(null);
   const sel = list.find((s) => s.month === selected) ?? list[0] ?? null;
   const prevOf = (month: string) => all[all.findIndex((s) => s.month === month) + 1];

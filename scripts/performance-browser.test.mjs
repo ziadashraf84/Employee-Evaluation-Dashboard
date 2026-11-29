@@ -24,6 +24,7 @@ async function api(path, method = "GET", body) {
 let serial = 0;
 const pending = new Map();
 const browserErrors = [];
+const dataRequests = [];
 function cdp(method, params = {}) {
   const id = ++serial;
   return new Promise((resolve, reject) => {
@@ -76,6 +77,9 @@ try {
       `INSERT INTO evaluations(employee_id,date,tasks,tickets,quality,communication,teamwork,initiative,problem_solving,time_management,compliance,achievement,score)
        VALUES($1,'2002-03-04',3,9,4,4,4,4,4,4,4,4,80)`, [emp.id]);
   }
+  await pool.query(
+    `INSERT INTO evaluations(employee_id,date,tasks,tickets,quality,communication,teamwork,initiative,problem_solving,time_management,compliance,achievement,score)
+     VALUES($1,'2002-03-05',3,9,4,4,4,4,4,4,4,4,80)`, [ids[0]]);
   browser = spawn("chromium", ["--headless", "--no-sandbox", "--disable-dev-shm-usage", "--no-proxy-server", "--remote-allow-origins=*", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
   let target;
   for (let i = 0; i < 100; i++) {
@@ -92,6 +96,7 @@ try {
   socket.addEventListener("message", ({ data }) => {
     const m = JSON.parse(data);
     if (m.method === "Runtime.exceptionThrown") browserErrors.push(m.params.exceptionDetails.text);
+    if (m.method === "Network.requestWillBeSent" && /\/api\/(report|statistics)(\?|\/|$)/.test(m.params.request.url)) dataRequests.push(m.params.request.url);
     if (m.id && pending.has(m.id)) {
       const p = pending.get(m.id); pending.delete(m.id);
       m.error ? p.reject(new Error(JSON.stringify(m.error))) : p.resolve(m.result);
@@ -99,6 +104,7 @@ try {
   });
   await cdp("Page.enable");
   await cdp("Runtime.enable");
+  await cdp("Network.enable");
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   await navigate("/", "window.Clerk?.loaded === true");
   const ticket = await auth.browserTicket();
@@ -123,7 +129,22 @@ try {
   }
   assert.ok(!pdfReport.includes("Today's evaluation"), "Entry sidebar hidden when printing");
 
-  await navigate("/history?month=2002-03", `document.querySelectorAll('[data-testid^="row-evaluation-"]').length === ${ids.length}`);
+  dataRequests.length = 0;
+  await navigate("/history?month=2002-03&date=2002-03-04", `document.querySelectorAll('[data-testid^="row-evaluation-"]').length === ${ids.length}`);
+  await waitFor(`document.querySelector('[data-testid="select-archive-day"] option[value="2002-03-05"]') !== null`);
+  assert.ok(dataRequests.some(url => new URL(url).pathname === "/api/report/dates"), "Day dropdown uses lightweight metadata");
+  const details = dataRequests.filter(url => new URL(url).pathname === "/api/report");
+  assert.ok(details.length > 0);
+  assert.ok(details.every(url => new URL(url).searchParams.get("date") === "2002-03-04"), "Day-scoped opening never downloads full-month details");
+  await evaluate(`(() => { const select = document.querySelector('[data-testid="select-archive-day"]'); select.value = '2002-03-05'; select.dispatchEvent(new Event('change', {bubbles:true})); })()`);
+  await waitFor(`document.querySelectorAll('[data-testid^="row-evaluation-"]').length === 1`);
+  const dailyArchive = await pdf("archive-day");
+  assert.ok(dailyArchive.includes("2002-03-05"));
+  assert.ok(!dailyArchive.includes("2002-03-04"), "Selected-day print excludes other days");
+  assert.ok(await evaluate(`!!document.querySelector('[data-testid="select-archive-day"] option[value="2002-03-04"]')`), "Switching days retains all metadata options");
+  await evaluate(`(() => { const select = document.querySelector('[data-testid="select-archive-day"]'); select.value = 'all'; select.dispatchEvent(new Event('change', {bubbles:true})); })()`);
+  await waitFor(`document.querySelectorAll('[data-testid^="row-evaluation-"]').length === ${ids.length + 1}`);
+  assert.ok(dataRequests.some(url => new URL(url).pathname === "/api/report" && !new URL(url).searchParams.has("date")), "All days explicitly fetches monthly details");
   assert.ok(await evaluate(`!!document.querySelector('[data-testid="status-read-only"]')`));
   assert.equal(await evaluate(`document.querySelectorAll('[data-testid^="button-edit-evaluation"],[data-testid^="button-delete-evaluation"]').length`), 0);
   const archive = await pdf("archive");
@@ -131,7 +152,16 @@ try {
   assert.ok(archive.includes("March 2002") || archive.includes("Mar 2002"));
   assert.ok(archive.includes("Last updated"));
 
-  await navigate("/statistics", `!!document.querySelector('[data-testid="row-month-2002-03"]')`);
+  dataRequests.length = 0;
+  await navigate("/statistics", `!!document.querySelector('[data-testid="button-range-all"]')`);
+  await waitFor(`document.querySelector('[data-testid="table-statistics"], [data-testid="status-empty"]') !== null`);
+  assert.ok(dataRequests.some(url => new URL(url).searchParams.get("range") === "12"), "Statistics default request is bounded");
+  await evaluate(`document.querySelector('[data-testid="button-range-6"]').click()`);
+  await waitFor(`document.querySelector('[data-testid="table-statistics"], [data-testid="status-empty"]') !== null`);
+  assert.ok(dataRequests.some(url => new URL(url).searchParams.get("range") === "6"), "Six-month control changes the server query");
+  await evaluate(`document.querySelector('[data-testid="button-range-all"]').click()`);
+  await waitFor(`!!document.querySelector('[data-testid="row-month-2002-03"]')`);
+  assert.ok(dataRequests.some(url => new URL(url).searchParams.get("range") === "all"), "All-history statistics requires explicit selection");
   assert.ok(await evaluate(`document.body.innerText.includes('80.00')`), "Statistics display actual past data");
   const stats = await pdf("statistics");
   assert.ok(stats.includes("March 2002"));

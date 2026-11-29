@@ -120,6 +120,15 @@ export const ReorderEmployeesResponseItem = zod.object({
 export const ReorderEmployeesResponse = zod.array(ReorderEmployeesResponseItem)
 
 
+/**
+ * Filters raw evaluation dates before aggregation. Bounded ranges include one preceding calendar month for comparisons. Current Riyadh month is excluded.
+ */
+export const getStatisticsQueryRangeDefault = `12`;
+
+export const GetStatisticsQueryParams = zod.object({
+  "range": zod.enum(['6', '12', 'all']).default(getStatisticsQueryRangeDefault)
+})
+
 export const GetStatisticsResponseItem = zod.object({
   "month": zod.string(),
   "averageScore": zod.number(),
@@ -427,6 +436,9 @@ export const DeleteEvaluationParams = zod.object({
 export const DeleteEvaluationResponse = zod.void()
 
 
+/**
+ * Returns details for the supplied month and/or exact date. If neither is supplied, defaults to the current calendar month in Asia/Riyadh; never implicitly returns all history.
+ */
 export const GetReportQueryParams = zod.object({
   "month": zod.coerce.string().optional(),
   "date": zod.coerce.string().optional(),
@@ -498,6 +510,21 @@ export const GetReportResponse = zod.object({
   "score": zod.number()
 })))
 })
+
+
+/**
+ * Lightweight distinct evaluation dates for a month and shift, including archived employees, without evaluation details.
+ */
+export const getReportDatesQueryMonthRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])$');
+
+
+export const GetReportDatesQueryParams = zod.object({
+  "month": zod.coerce.string().regex(getReportDatesQueryMonthRegExp),
+  "shift": zod.enum(['all', 'morning', 'evening', 'night']).optional()
+})
+
+export const GetReportDatesResponseItem = zod.string()
+export const GetReportDatesResponse = zod.array(GetReportDatesResponseItem)
 
 
 /**

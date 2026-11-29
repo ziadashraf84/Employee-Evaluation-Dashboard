@@ -50,6 +50,7 @@ Deletion first commits a denied state, then removes the Clerk account and access
 - `node scripts/access-approval-api.test.mjs` — real-session checks for verified open registration, pending-user denial, explicit role approval, retired invitations and disabled/deleted access boundaries.
 - `node scripts/access-api.test.mjs` — development-only real-session checks for approved identity resolution, role enforcement, evaluator saves, disabled/pending/anonymous denial and cross-origin protection.
 - `node scripts/performance-api.test.mjs` — development-only authenticated API regression checks; temporary fixtures and Clerk test accounts are cleaned up.
+- `node scripts/performance-periods.test.mjs` — calendar range/comparison bounds and Riyadh rollover scheduling without database or sign-in fixtures.
 - `node scripts/performance-browser.test.mjs` — development-only authenticated Chromium checks for English/LTR, full chart names, report/archive/statistics PDFs and mobile overflow. Requires system Chromium, `pdftotext`, development Clerk keys and the running app. Uses a short-lived sign-in ticket, not a default password.
 - Generated verification files live in ignored `generated-artifacts/`.
 - With open registration, close/sign out test browser contexts and remove their Clerk identities before deleting their access rows. Otherwise a still-active `/access/me` poll can recreate a pending fixture during cleanup. Clean up only the exact synthetic identities created by that run.

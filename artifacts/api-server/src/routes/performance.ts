@@ -6,9 +6,11 @@ import {
   SaveEvaluationBody, UpdateEvaluationBody, UpdateEvaluationParams, DeleteEvaluationParams,
   ListEmployeesResponse, CreateEmployeeResponse, UpdateEmployeeResponse,
   SaveEvaluationResponse, UpdateEvaluationResponse, GetReportQueryParams, GetReportResponse,
-  ReorderEmployeesBody, ReorderEmployeesResponse, GetStatisticsResponse,
+  ReorderEmployeesBody, ReorderEmployeesResponse, GetStatisticsQueryParams, GetStatisticsResponse,
+  GetReportDatesQueryParams, GetReportDatesResponse,
 } from "@workspace/api-zod";
 import { requirePermission } from "../middlewares/access";
+import { offsetMonth, statisticsPeriod } from "../lib/performance-periods";
 
 const router: IRouter = Router();
 const today = () => new Intl.DateTimeFormat("en-CA", {
@@ -40,14 +42,18 @@ router.put("/employees/order", requirePermission("editEmployees"), async (req, r
   if (!result) { res.status(400).json({ error: "The employee list changed. Refresh and try again." }); return; }
   res.json(ReorderEmployeesResponse.parse(result));
 });
-router.get("/statistics", async (_req, res): Promise<void> => {
+router.get("/statistics", async (req, res): Promise<void> => {
   res.setHeader("Cache-Control", "no-store");
+  const parsed = GetStatisticsQueryParams.safeParse(req.query);
+  if (!parsed.success) { res.status(400).json({ error: "Invalid statistics range." }); return; }
+  const { start, end } = statisticsPeriod(today(), parsed.data.range);
   const result = await db.execute(sql`
     WITH employee_month AS (
       SELECT to_char(date, 'YYYY-MM') AS month, employee_id,
         avg(score) AS employee_score, count(*) AS entries,
         sum(tasks) AS tasks, sum(tickets) AS tickets
-      FROM evaluations WHERE date < ${today().slice(0, 7) + "-01"}::date
+      FROM evaluations WHERE date < ${end}::date
+        ${start ? sql`AND date >= ${start}::date` : sql``}
       GROUP BY to_char(date, 'YYYY-MM'), employee_id
     )
     SELECT month, avg(employee_score)::float8 AS "averageScore",
@@ -142,13 +148,28 @@ router.delete("/evaluations/:id", requirePermission("deleteEvaluations"), async 
   await db.delete(evaluationsTable).where(and(eq(evaluationsTable.id, params.data.id), eq(evaluationsTable.date, today())));
   res.status(204).end();
 });
+router.get("/report/dates", async (req, res): Promise<void> => {
+  res.setHeader("Cache-Control", "no-store");
+  const parsed = GetReportDatesQueryParams.safeParse(req.query);
+  if (!parsed.success) { res.status(400).json({ error: "Invalid month or shift." }); return; }
+  const { month, shift } = parsed.data;
+  const dates = await db.selectDistinct({ date: evaluationsTable.date }).from(evaluationsTable)
+    .innerJoin(employeesTable, eq(employeesTable.id, evaluationsTable.employeeId))
+    .where(and(
+      gte(evaluationsTable.date, `${month}-01`),
+      lt(evaluationsTable.date, `${offsetMonth(month, 1)}-01`),
+      shift && shift !== "all" ? eq(employeesTable.shift, shift) : undefined,
+    )).orderBy(desc(evaluationsTable.date));
+  res.json(GetReportDatesResponse.parse(dates.map(row => row.date)));
+});
 router.get("/report", async (req, res): Promise<void> => {
   res.setHeader("Cache-Control", "no-store");
   const parsed = GetReportQueryParams.safeParse(req.query);
   if (!parsed.success) { res.status(400).json({ error: "Invalid report filters." }); return; }
-  const { month, date, shift } = parsed.data;
-  if ((month && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) ||
-      (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date))) {
+  const { date, shift } = parsed.data;
+  const month = parsed.data.month ?? (date ? undefined : today().slice(0, 7));
+  if ((month !== undefined && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) ||
+      (date !== undefined && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date))) {
     res.status(400).json({ error: "Invalid date." }); return;
   }
   const employees = await db.select().from(employeesTable).where(
@@ -157,9 +178,7 @@ router.get("/report", async (req, res): Promise<void> => {
   const conditions = [];
   if (date) conditions.push(eq(evaluationsTable.date, date));
   if (month) {
-    const end = new Date(`${month}-01T00:00:00Z`);
-    end.setUTCMonth(end.getUTCMonth() + 1);
-    conditions.push(gte(evaluationsTable.date, `${month}-01`), lt(evaluationsTable.date, end.toISOString().slice(0, 10)));
+    conditions.push(gte(evaluationsTable.date, `${month}-01`), lt(evaluationsTable.date, `${offsetMonth(month, 1)}-01`));
   }
   const evaluations = employees.length ? await db.select().from(evaluationsTable).where(
     and(inArray(evaluationsTable.employeeId, employees.map(e => e.id)), ...conditions),

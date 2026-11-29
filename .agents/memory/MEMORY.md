@@ -1,1 +1,2 @@
 - [قواعد تقييم الموظفين](employee-evaluation.md) — المستخدم يريد إدخال التقييم بالأرقام وتاريخ اليوم تلقائيًا مع ربط التقرير والرسم البياني.
+- [Historical statistics freshness](historical-statistics.md) — bounded calendar queries were chosen over aggregate caching to avoid stale out-of-band corrections.

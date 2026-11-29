@@ -2,13 +2,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   useCreateEmployee, useUpdateEmployee, useDeleteEmployee, useReorderEmployees,
   useSaveEvaluation, useUpdateEvaluation, useDeleteEvaluation,
-  getListEmployeesQueryKey, getGetReportQueryKey, getGetStatisticsQueryKey,
+  getListEmployeesQueryKey, getGetReportQueryKey, getGetStatisticsQueryKey, getGetReportDatesQueryKey,
 } from '@workspace/api-client-react';
 
 function useInvalidate() {
   const qc = useQueryClient();
   return () => {
     qc.invalidateQueries({ queryKey: getGetReportQueryKey() });
+    qc.invalidateQueries({ queryKey: getGetReportDatesQueryKey() });
     qc.invalidateQueries({ queryKey: getListEmployeesQueryKey() });
     qc.invalidateQueries({ queryKey: getGetStatisticsQueryKey() });
   };
