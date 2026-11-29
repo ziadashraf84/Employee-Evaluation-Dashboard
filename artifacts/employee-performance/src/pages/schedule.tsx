@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  getMonthlySchedule, getGetMonthlyScheduleQueryKey, useListEmployees, useGetMonthlySchedule, useSaveMonthlySchedule,
+  getMonthlySchedule, getGetMonthlyScheduleQueryKey, getListEmployeesQueryKey, useListEmployees, useGetMonthlySchedule, useSaveMonthlySchedule,
   type MonthlySchedule, type ScheduleEmployee, type ScheduleShift,
 } from '@workspace/api-client-react';
 import { AlertTriangle, ChevronLeft, ChevronRight, Eraser, Lock, RotateCw, Save, Settings2, UserPlus } from 'lucide-react';
@@ -15,10 +15,11 @@ import { useToast } from '@/hooks/use-toast';
 import { dateTimeLabel, errMsg, monthLabel, riyadhToday, shiftMonth } from '@/lib/perf';
 import {
   ASSIGN_META, SHIFT_KEYS, WEEKDAYS, assignmentFor, baseAssignment, buildScheduleCsv, crossesMidnight, hoursLabel,
-  monthDays, normalize, shiftDuration, shiftHoursValid, shiftOf, type Assignment, type ShiftKey,
+  monthDays, normalize, reconcileRoster, shiftDuration, shiftHoursValid, shiftOf, type Assignment, type ShiftKey,
 } from '@/lib/schedule';
 import { cn } from '@/lib/utils';
 import { trackEvent } from '@/lib/analytics';
+import { REFETCH_MS } from '@/hooks/use-perf';
 
 type Brush = Assignment | 'reset';
 type View = 'all' | ShiftKey;
@@ -48,17 +49,48 @@ export default function SchedulePage() {
     return () => { document.title = previous; };
   }, []);
 
-  const q = useGetMonthlySchedule({ month }, { query: { queryKey: getGetMonthlyScheduleQueryKey({ month }) } });
-  const emps = useListEmployees();
+  const q = useGetMonthlySchedule({ month }, { query: { queryKey: getGetMonthlyScheduleQueryKey({ month }), refetchInterval: REFETCH_MS } });
+  const emps = useListEmployees({ query: { queryKey: getListEmployeesQueryKey(), refetchInterval: REFETCH_MS } });
   const save = useSaveMonthlySchedule();
+  const currentMonth = riyadhToday().slice(0, 7);
+  const isLive = (m: string) => m >= currentMonth;
+  const activeList = emps.data; // undefined while loading: never treated as an empty roster
 
-  // initialize a month draft once; later responses never overwrite local work
+  // initialize a month draft once; later responses only replace it when there is no unsaved work
   useEffect(() => {
     const d = q.data;
     if (!d || d.month !== month) return;
-    setDrafts((p) => (p[d.month] ? p : { ...p, [d.month]: d }));
-    setBases((p) => (p[d.month] ? p : { ...p, [d.month]: d }));
+    const fresh = activeList && isLive(d.month) ? reconcileRoster(d, activeList) : d;
+    setBases((pb) => {
+      setDrafts((pd) => {
+        const cur = pd[d.month];
+        const prevBase = pb[d.month];
+        if (!cur || !prevBase || sig(cur) === sig(prevBase)) return { ...pd, [d.month]: fresh };
+        return pd;
+      });
+      const prevBase = pb[d.month];
+      if (prevBase && prevBase.revision === d.revision && prevBase.updatedAt === d.updatedAt) return pb;
+      return { ...pb, [d.month]: fresh };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q.data, month]);
+
+  // keep current/future months (bases and drafts) in sync with the active employee roster
+  useEffect(() => {
+    if (!activeList) return;
+    const apply = (p: Record<string, MonthlySchedule>) => {
+      let changed = false;
+      const next: Record<string, MonthlySchedule> = {};
+      for (const [m, s] of Object.entries(p)) {
+        const r = m >= currentMonth ? reconcileRoster(s, activeList) : s;
+        if (r !== s) changed = true;
+        next[m] = r;
+      }
+      return changed ? next : p;
+    };
+    setBases(apply);
+    setDrafts(apply);
+  }, [activeList, currentMonth]);
 
   const draft = drafts[month];
   const base = bases[month];
@@ -100,7 +132,7 @@ export default function SchedulePage() {
   };
 
   const missing = useMemo(() => {
-    if (!draft || !emps.data) return [];
+    if (!draft || !emps.data || isLive(month)) return [];
     const have = new Set(draft.employees.map((e) => e.employeeId));
     return emps.data.filter((e) => !have.has(e.id));
   }, [draft, emps.data]);
@@ -119,8 +151,9 @@ export default function SchedulePage() {
     try {
       const saved = await save.mutateAsync({ month: m, data: { revision: draft.revision, shifts: draft.shifts, employees: draft.employees.map(normalize) } });
       trackEvent('schedule_saved', { mode: draft.revision === 0 ? 'created' : 'updated' });
-      setDrafts((p) => ({ ...p, [m]: saved }));
-      setBases((p) => ({ ...p, [m]: saved }));
+      const rec = activeList && m >= currentMonth ? reconcileRoster(saved, activeList) : saved;
+      setDrafts((p) => ({ ...p, [m]: rec }));
+      setBases((p) => ({ ...p, [m]: rec }));
       qc.setQueryData(getGetMonthlyScheduleQueryKey({ month: m }), saved);
       toast({ title: 'Schedule saved', description: `${monthLabel(m)}, revision ${saved.revision}` });
     } catch (e) {
@@ -134,8 +167,9 @@ export default function SchedulePage() {
     try {
       const fresh = await getMonthlySchedule({ month });
       qc.setQueryData(getGetMonthlyScheduleQueryKey({ month }), fresh);
-      setDrafts((p) => ({ ...p, [month]: fresh }));
-      setBases((p) => ({ ...p, [month]: fresh }));
+      const rec = activeList && month >= currentMonth ? reconcileRoster(fresh, activeList) : fresh;
+      setDrafts((p) => ({ ...p, [month]: rec }));
+      setBases((p) => ({ ...p, [month]: rec }));
       setConflict(false); setSaveError(null);
     } catch (e) {
       toast({ title: 'Reload failed', description: errMsg(e), variant: 'destructive' });
@@ -371,7 +405,7 @@ export default function SchedulePage() {
             </div>
             <DialogFooter className="gap-2">
               <Button variant="outline" disabled={!editEmp.overrides.length} onClick={() => updateEmp(editEmp.employeeId, (x) => ({ ...x, overrides: [] }))} data-testid="button-reset-overrides"><Eraser className="size-4" /> Reset all days to base</Button>
-              <Button variant="outline" className="text-destructive" onClick={() => { update((s) => ({ ...s, employees: s.employees.filter((x) => x.employeeId !== editEmp.employeeId) })); setEditing(null); }} data-testid="button-remove-employee">Remove from month</Button>
+              {!isLive(month) && <Button variant="outline" className="text-destructive" onClick={() => { update((s) => ({ ...s, employees: s.employees.filter((x) => x.employeeId !== editEmp.employeeId) })); setEditing(null); }} data-testid="button-remove-employee">Remove from month</Button>}
               <Button onClick={() => setEditing(null)} data-testid="button-done">Done</Button>
             </DialogFooter>
           </DialogContent>

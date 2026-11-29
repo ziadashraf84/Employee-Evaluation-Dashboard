@@ -1,10 +1,16 @@
 ---
 name: Monthly staff scheduling requirements
-description: User requirements for the monthly shift roster, distinct from employee evaluation dates
+description: User requirements for monthly shift planning, independent days off and live roster synchronization
 ---
 
 The user wants the monthly staff schedule within the same platform, close to the provided spreadsheet reference, with three separate shifts and configurable working hours. Weekly days off must be defined for each employee independently, not shared across the entire team or shift.
 
 **Why:** The user explicitly selected individual employee days off when asked to clarify the scheduling requirements.
 
-**How to apply:** Keep each employee's weekly day-off pattern independently editable. Keep work planning separate from numeric evaluations and their automatic Riyadh recording date; do not impose the evaluation date input restriction on selecting schedule months.
+**How to apply:** Keep each employee's weekly day-off pattern independently editable. Keep work planning separate from numeric evaluations and their automatic current Riyadh month; the schedule may select other months and must retain its calendar-day columns.
+
+Adding/removing employees in Employees must automatically update Performance report and Monthly Schedule. Current/future rosters follow the active employee list, while past saved schedules and archived evaluations preserve historical staff.
+
+**Why:** The user explicitly requested synchronized lists after adding or removing an employee; historical records remain available for reference and printing.
+
+**How to apply:** Reconcile membership without discarding unsaved working hours, weekly days off or individual day overrides. Do not require a separate manual action to add new staff to a live roster.

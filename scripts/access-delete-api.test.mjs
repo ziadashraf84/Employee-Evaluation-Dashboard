@@ -42,7 +42,7 @@ try {
   const employee = await request("/employees", "POST", { name: "User deletion retention fixture", shift: "morning" }, 201);
   employeeId = employee.id;
   const input = { employeeId, tasks: 1, tickets: 2, quality: 5, communication: 5, teamwork: 5, initiative: 5, problemSolving: 5, timeManagement: 5, compliance: 5, achievement: 5 };
-  const evaluation = await request("/evaluations", "POST", input, 200, target);
+  const evaluation = await request("/monthly-evaluations", "POST", input, 200, target);
   // Existing role assignment, disabling and re-enabling must still work.
   await request(`/access/users/${user.user.id}`, "PATCH", { enabled: false });
   await request("/access/me", "GET", undefined, 403, target);
@@ -57,7 +57,7 @@ try {
   await request("/report", "GET", undefined, 401, target);
   const list = await request("/access/users");
   assert.ok(!list.some(u => [fixtures[0], fixtures[1], user.user.id].includes(u.id)));
-  const kept = await pool.query("SELECT e.score FROM evaluations e JOIN employees p ON p.id=e.employee_id WHERE e.id=$1 AND p.id=$2", [evaluation.id, employeeId]);
+  const kept = await pool.query("SELECT e.score FROM monthly_evaluations e JOIN employees p ON p.id=e.employee_id WHERE e.id=$1 AND p.id=$2", [evaluation.id, employeeId]);
   assert.equal(kept.rows[0].score, 100, "Deleting a user preserves their recorded evaluations and employee data");
   assert.equal((await pool.query("SELECT count(*)::int AS n FROM access_users WHERE email=$1", [target.email])).rows[0].n, 0);
   await assert.rejects(() => clerkClient.users.getUser(target.userId), e => e.status === 404);

@@ -79,7 +79,7 @@ export const sortEmployees = (list: Employee[]) => [...list].sort(byOrder);
 
 export type Row = {
   employee: Employee;
-  days: number;
+  evaluation: Evaluation | null;
   tasks: number | null;
   tickets: number | null;
   criteria: Record<CriterionKey, number | null>;
@@ -88,33 +88,28 @@ export type Row = {
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
+/** One monthly evaluation per employee (backend already aggregates legacy daily data). */
+export function evaluationFor(evaluations: Evaluation[], employeeId: number): Evaluation | null {
+  return evaluations.find((e) => e.employeeId === employeeId) ?? null;
+}
+export const evaluationKey = (e: Evaluation) => (e.id == null ? `legacy-${e.employeeId}-${e.month}` : `m-${e.id}`);
+
 export function buildRows(employees: Employee[], evaluations: Evaluation[]): Row[] {
   return sortEmployees(employees).map((employee) => {
-    const evs = evaluations.filter((e) => e.employeeId === employee.id);
-    const has = evs.length > 0;
+    const ev = evaluationFor(evaluations, employee.id);
     const criteria = {} as Record<CriterionKey, number | null>;
-    CRITERIA.forEach((c) => (criteria[c.key] = mean(evs.map((e) => e[c.key]))));
-    return {
-      employee,
-      days: evs.length,
-      tasks: has ? evs.reduce((s, e) => s + e.tasks, 0) : null,
-      tickets: has ? evs.reduce((s, e) => s + e.tickets, 0) : null,
-      criteria,
-      score: mean(evs.map((e) => e.score)),
-    };
+    CRITERIA.forEach((c) => (criteria[c.key] = ev ? ev[c.key] : null));
+    return { employee, evaluation: ev, tasks: ev ? ev.tasks : null, tickets: ev ? ev.tickets : null, criteria, score: ev ? ev.score : null };
   });
 }
 
-export function totals(rows: Row[], evaluations: Evaluation[]) {
-  const evaluated = rows.filter((r) => r.days > 0);
-  const ids = new Set(rows.map((r) => r.employee.id));
-  const evs = evaluations.filter((e) => ids.has(e.employeeId));
+export function totals(rows: Row[]) {
+  const evaluated = rows.filter((r) => r.evaluation != null);
   const criteria = {} as Record<CriterionKey, number | null>;
   CRITERIA.forEach((c) => (criteria[c.key] = mean(evaluated.map((r) => r.criteria[c.key] as number))));
   return {
     employees: rows.length,
     evaluated: evaluated.length,
-    entries: evs.length,
     tasks: evaluated.length ? evaluated.reduce((s, r) => s + (r.tasks ?? 0), 0) : null,
     tickets: evaluated.length ? evaluated.reduce((s, r) => s + (r.tickets ?? 0), 0) : null,
     criteria,
@@ -122,7 +117,6 @@ export function totals(rows: Row[], evaluations: Evaluation[]) {
     best: evaluated.length ? evaluated.reduce((a, b) => ((b.score ?? 0) > (a.score ?? 0) ? b : a)) : null,
   };
 }
-
 export function matchSearch(name: string, q: string) {
   const t = q.trim();
   return !t || name.toLowerCase().includes(t.toLowerCase());
@@ -135,23 +129,23 @@ function cell(v: string | number | null | undefined): string {
   return '"' + s.replace(/"/g, '""') + '"';
 }
 
-export function buildCsv(rows: Row[], evaluations: Evaluation[], meta: { month: string; shift: ShiftFilter; search: string }) {
-  const t = totals(rows, evaluations);
+export function buildCsv(rows: Row[], meta: { month: string; shift: ShiftFilter; search: string }) {
+  const t = totals(rows);
   const lines: (string | number | null)[][] = [
     ['Monthly performance report - Ashraf Mansour'],
     ['Period', `${meta.month} (${monthLabel(meta.month)})`],
     ['Shift', SHIFT_FILTER_LABEL[meta.shift]],
     ['Search', meta.search || 'None'],
-    ['Method', SCORE_FORMULA + ' | Tasks and tickets = monthly total, criteria = average of evaluated days'],
+    ['Method', SCORE_FORMULA + ' | One evaluation per employee per month'],
     [],
-    ['#', 'Employee', 'Shift', 'Evaluated days', 'Tasks', 'Tickets', ...CRITERIA.map((c) => c.label), 'Overall performance %'],
+    ['#', 'Employee', 'Shift', 'Tasks', 'Tickets', ...CRITERIA.map((c) => c.short), 'Overall %'],
     ...rows.map((r, i) => [
-      i + 1, r.employee.name, shiftLabel(r.employee.shift), r.days,
+      i + 1, r.employee.name, shiftLabel(r.employee.shift),
       r.tasks, r.tickets,
       ...CRITERIA.map((c) => (r.criteria[c.key] == null ? '-' : fmt(r.criteria[c.key]))),
       r.score == null ? 'Not evaluated' : fmt(r.score),
     ]),
-    ['', 'Total', '', t.entries, t.tasks, t.tickets, ...CRITERIA.map((c) => fmt(t.criteria[c.key]).replace('—', '-')), fmt(t.score).replace('—', '-')],
+    ['', 'Total', `${t.evaluated}/${t.employees}`, t.tasks, t.tickets, ...CRITERIA.map((c) => fmt(t.criteria[c.key]).replace('—', '-')), fmt(t.score).replace('—', '-')],
   ];
   return '\uFEFF' + lines.map((l) => l.map(cell).join(',')).join('\r\n');
 }

@@ -3,22 +3,14 @@ import { and, eq, gte, lt, inArray, desc, sql } from "drizzle-orm";
 import { db, employeesTable, evaluationsTable } from "@workspace/db";
 import {
   CreateEmployeeBody, UpdateEmployeeBody, UpdateEmployeeParams, DeleteEmployeeParams,
-  SaveEvaluationBody, UpdateEvaluationBody, UpdateEvaluationParams, DeleteEvaluationParams,
   ListEmployeesResponse, CreateEmployeeResponse, UpdateEmployeeResponse,
-  SaveEvaluationResponse, UpdateEvaluationResponse, GetReportQueryParams, GetReportResponse,
-  ReorderEmployeesBody, ReorderEmployeesResponse, GetStatisticsQueryParams, GetStatisticsResponse,
+  ReorderEmployeesBody, ReorderEmployeesResponse,
   GetReportDatesQueryParams, GetReportDatesResponse,
 } from "@workspace/api-zod";
 import { requirePermission } from "../middlewares/access";
-import { offsetMonth, statisticsPeriod } from "../lib/performance-periods";
+import { offsetMonth } from "../lib/performance-periods";
 
 const router: IRouter = Router();
-const today = () => new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Asia/Riyadh", year: "numeric", month: "2-digit", day: "2-digit",
-}).format(new Date());
-const criteria = ["quality", "communication", "teamwork", "initiative", "problemSolving", "timeManagement", "compliance", "achievement"] as const;
-const score = (data: Record<(typeof criteria)[number], number>) =>
-  Math.round(criteria.reduce((sum, key) => sum + data[key], 0) / 40 * 10000) / 100;
 
 // Serialize changes to the roster so insertion, moving and editing cannot lose an order.
 async function applyOrder(tx: Pick<typeof db, "execute">, ids: number[], active: { id: number; sortOrder: number }[]) {
@@ -49,27 +41,6 @@ router.put("/employees/order", requirePermission("editEmployees"), async (req, r
   });
   if (!result) { res.status(400).json({ error: "The employee list changed. Refresh and try again." }); return; }
   res.json(ReorderEmployeesResponse.parse(result));
-});
-router.get("/statistics", async (req, res): Promise<void> => {
-  res.setHeader("Cache-Control", "no-store");
-  const parsed = GetStatisticsQueryParams.safeParse(req.query);
-  if (!parsed.success) { res.status(400).json({ error: "Invalid statistics range." }); return; }
-  const { start, end } = statisticsPeriod(today(), parsed.data.range);
-  const result = await db.execute(sql`
-    WITH employee_month AS (
-      SELECT to_char(date, 'YYYY-MM') AS month, employee_id,
-        avg(score) AS employee_score, count(*) AS entries,
-        sum(tasks) AS tasks, sum(tickets) AS tickets
-      FROM evaluations WHERE date < ${end}::date
-        ${start ? sql`AND date >= ${start}::date` : sql``}
-      GROUP BY to_char(date, 'YYYY-MM'), employee_id
-    )
-    SELECT month, avg(employee_score)::float8 AS "averageScore",
-      count(*)::int AS "evaluatedEmployees", sum(entries)::int AS evaluations,
-      sum(tasks)::int AS tasks, sum(tickets)::int AS tickets
-    FROM employee_month GROUP BY month ORDER BY month DESC
-  `);
-  res.json(GetStatisticsResponse.parse(result.rows));
 });
 router.get("/employees", async (_req, res): Promise<void> => {
   res.setHeader("Cache-Control", "no-store");
@@ -136,37 +107,13 @@ router.delete("/employees/:id", requirePermission("editEmployees"), async (req, 
   res.status(204).end();
 });
 router.post("/evaluations", requirePermission("writeEvaluations"), async (req, res): Promise<void> => {
-  const parsed = SaveEvaluationBody.safeParse(req.body);
-  if (!parsed.success) { res.status(400).json({ error: "Criteria must be between 0 and 5. Tasks and tickets must be nonnegative integers." }); return; }
-  const [employee] = await db.select().from(employeesTable).where(and(eq(employeesTable.id, parsed.data.employeeId), eq(employeesTable.archived, false)));
-  if (!employee) { res.status(404).json({ error: "Active employee not found." }); return; }
-  const values = { ...parsed.data, date: today(), score: score(parsed.data), updatedAt: new Date().toISOString() };
-  const [evaluation] = await db.insert(evaluationsTable).values(values).onConflictDoUpdate({
-    target: [evaluationsTable.employeeId, evaluationsTable.date], set: values,
-  }).returning();
-  res.json(SaveEvaluationResponse.parse(evaluation));
+  res.status(410).json({ error: "Daily evaluations are retired. Reload the app to record monthly evaluations." });
 });
 router.put("/evaluations/:id", requirePermission("writeEvaluations"), async (req, res): Promise<void> => {
-  const params = UpdateEvaluationParams.safeParse(req.params);
-  const parsed = UpdateEvaluationBody.safeParse(req.body);
-  if (!params.success || !parsed.success) { res.status(400).json({ error: "Invalid evaluation values." }); return; }
-  const [existing] = await db.select().from(evaluationsTable).where(eq(evaluationsTable.id, params.data.id));
-  if (!existing) { res.status(404).json({ error: "Evaluation not found." }); return; }
-  if (existing.date !== today()) { res.status(403).json({ error: "Historical evaluations are read-only and can only be viewed or printed." }); return; }
-  if (existing.employeeId !== parsed.data.employeeId) { res.status(400).json({ error: "An evaluation cannot be moved to another employee." }); return; }
-  const [evaluation] = await db.update(evaluationsTable).set({
-    ...parsed.data, score: score(parsed.data), updatedAt: new Date().toISOString(),
-  }).where(eq(evaluationsTable.id, params.data.id)).returning();
-  res.json(UpdateEvaluationResponse.parse(evaluation));
+  res.status(410).json({ error: "Original daily evaluations are retained read-only. Reload to use monthly evaluations." });
 });
 router.delete("/evaluations/:id", requirePermission("deleteEvaluations"), async (req, res): Promise<void> => {
-  const params = DeleteEvaluationParams.safeParse(req.params);
-  if (!params.success) { res.status(400).json({ error: "Invalid evaluation ID." }); return; }
-  const [existing] = await db.select().from(evaluationsTable).where(eq(evaluationsTable.id, params.data.id));
-  if (!existing) { res.status(404).json({ error: "Evaluation not found." }); return; }
-  if (existing.date !== today()) { res.status(403).json({ error: "Historical evaluations are read-only and cannot be deleted." }); return; }
-  await db.delete(evaluationsTable).where(and(eq(evaluationsTable.id, params.data.id), eq(evaluationsTable.date, today())));
-  res.status(204).end();
+  res.status(410).json({ error: "Original daily evaluations are retained read-only and cannot be deleted." });
 });
 router.get("/report/dates", async (req, res): Promise<void> => {
   res.setHeader("Cache-Control", "no-store");
@@ -181,31 +128,5 @@ router.get("/report/dates", async (req, res): Promise<void> => {
       shift && shift !== "all" ? eq(employeesTable.shift, shift) : undefined,
     )).orderBy(desc(evaluationsTable.date));
   res.json(GetReportDatesResponse.parse(dates.map(row => row.date)));
-});
-router.get("/report", async (req, res): Promise<void> => {
-  res.setHeader("Cache-Control", "no-store");
-  const parsed = GetReportQueryParams.safeParse(req.query);
-  if (!parsed.success) { res.status(400).json({ error: "Invalid report filters." }); return; }
-  const { date, shift } = parsed.data;
-  const month = parsed.data.month ?? (date ? undefined : today().slice(0, 7));
-  if ((month !== undefined && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) ||
-      (date !== undefined && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date))) {
-    res.status(400).json({ error: "Invalid date." }); return;
-  }
-  const employees = await db.select().from(employeesTable).where(
-    shift && shift !== "all" ? eq(employeesTable.shift, shift) : undefined,
-  ).orderBy(employeesTable.sortOrder, employeesTable.id);
-  const conditions = [];
-  if (date) conditions.push(eq(evaluationsTable.date, date));
-  if (month) {
-    conditions.push(gte(evaluationsTable.date, `${month}-01`), lt(evaluationsTable.date, `${offsetMonth(month, 1)}-01`));
-  }
-  const evaluations = employees.length ? await db.select().from(evaluationsTable).where(
-    and(inArray(evaluationsTable.employeeId, employees.map(e => e.id)), ...conditions),
-  ).orderBy(desc(evaluationsTable.date), evaluationsTable.id) : [];
-  const evaluatedIds = new Set(evaluations.map(e => e.employeeId));
-  res.json(GetReportResponse.parse({
-    today: today(), employees: employees.filter(e => !e.archived || evaluatedIds.has(e.id)), evaluations,
-  }));
 });
 export default router;

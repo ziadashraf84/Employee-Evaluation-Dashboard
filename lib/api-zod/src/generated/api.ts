@@ -375,13 +375,14 @@ export const DeleteEmployeeResponse = zod.void()
 
 
 /**
- * Upsert today's evaluation using server date in Asia/Riyadh. Date cannot be supplied.
+ * Upsert the single employee evaluation for the current Riyadh month. Legacy daily data is preserved and replaced in the monthly view, never added twice. The month is server-owned.
  */
+export const saveEvaluationBodyExpectedMonthRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])$');
 export const saveEvaluationBodyTasksMin = 0;
-export const saveEvaluationBodyTasksMax = 100000;
+export const saveEvaluationBodyTasksMax = 2147483647;
 
 export const saveEvaluationBodyTicketsMin = 0;
-export const saveEvaluationBodyTicketsMax = 100000;
+export const saveEvaluationBodyTicketsMax = 2147483647;
 
 export const saveEvaluationBodyQualityMin = 0;
 export const saveEvaluationBodyQualityMax = 5;
@@ -411,6 +412,7 @@ export const saveEvaluationBodyAchievementMax = 5;
 
 export const SaveEvaluationBody = zod.object({
   "employeeId": zod.int(),
+  "expectedMonth": zod.string().regex(saveEvaluationBodyExpectedMonthRegExp).optional().describe('Automatically supplied by the form; reject a stale open form after month rollover. Cannot select the server-owned recording month.'),
   "tasks": zod.int().min(saveEvaluationBodyTasksMin).max(saveEvaluationBodyTasksMax),
   "tickets": zod.int().min(saveEvaluationBodyTicketsMin).max(saveEvaluationBodyTicketsMax),
   "quality": zod.number().min(saveEvaluationBodyQualityMin).max(saveEvaluationBodyQualityMax),
@@ -423,11 +425,12 @@ export const SaveEvaluationBody = zod.object({
   "achievement": zod.number().min(saveEvaluationBodyAchievementMin).max(saveEvaluationBodyAchievementMax)
 })
 
+export const saveEvaluationResponseOneExpectedMonthRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])$');
 export const saveEvaluationResponseOneTasksMin = 0;
-export const saveEvaluationResponseOneTasksMax = 100000;
+export const saveEvaluationResponseOneTasksMax = 2147483647;
 
 export const saveEvaluationResponseOneTicketsMin = 0;
-export const saveEvaluationResponseOneTicketsMax = 100000;
+export const saveEvaluationResponseOneTicketsMax = 2147483647;
 
 export const saveEvaluationResponseOneQualityMin = 0;
 export const saveEvaluationResponseOneQualityMax = 5;
@@ -457,6 +460,7 @@ export const saveEvaluationResponseOneAchievementMax = 5;
 
 export const SaveEvaluationResponse = zod.object({
   "employeeId": zod.int(),
+  "expectedMonth": zod.string().regex(saveEvaluationResponseOneExpectedMonthRegExp).optional().describe('Automatically supplied by the form; reject a stale open form after month rollover. Cannot select the server-owned recording month.'),
   "tasks": zod.int().min(saveEvaluationResponseOneTasksMin).max(saveEvaluationResponseOneTasksMax),
   "tickets": zod.int().min(saveEvaluationResponseOneTicketsMin).max(saveEvaluationResponseOneTicketsMax),
   "quality": zod.number().min(saveEvaluationResponseOneQualityMin).max(saveEvaluationResponseOneQualityMax),
@@ -468,8 +472,9 @@ export const SaveEvaluationResponse = zod.object({
   "compliance": zod.number().min(saveEvaluationResponseOneComplianceMin).max(saveEvaluationResponseOneComplianceMax),
   "achievement": zod.number().min(saveEvaluationResponseOneAchievementMin).max(saveEvaluationResponseOneAchievementMax)
 }).and(zod.object({
-  "id": zod.int(),
-  "date": zod.string(),
+  "id": zod.int().nullable(),
+  "month": zod.string(),
+  "source": zod.enum(['monthly', 'legacy']),
   "updatedAt": zod.string(),
   "score": zod.number()
 }))
@@ -479,11 +484,12 @@ export const UpdateEvaluationParams = zod.object({
   "id": zod.coerce.number().int()
 })
 
+export const updateEvaluationBodyExpectedMonthRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])$');
 export const updateEvaluationBodyTasksMin = 0;
-export const updateEvaluationBodyTasksMax = 100000;
+export const updateEvaluationBodyTasksMax = 2147483647;
 
 export const updateEvaluationBodyTicketsMin = 0;
-export const updateEvaluationBodyTicketsMax = 100000;
+export const updateEvaluationBodyTicketsMax = 2147483647;
 
 export const updateEvaluationBodyQualityMin = 0;
 export const updateEvaluationBodyQualityMax = 5;
@@ -513,6 +519,7 @@ export const updateEvaluationBodyAchievementMax = 5;
 
 export const UpdateEvaluationBody = zod.object({
   "employeeId": zod.int(),
+  "expectedMonth": zod.string().regex(updateEvaluationBodyExpectedMonthRegExp).optional().describe('Automatically supplied by the form; reject a stale open form after month rollover. Cannot select the server-owned recording month.'),
   "tasks": zod.int().min(updateEvaluationBodyTasksMin).max(updateEvaluationBodyTasksMax),
   "tickets": zod.int().min(updateEvaluationBodyTicketsMin).max(updateEvaluationBodyTicketsMax),
   "quality": zod.number().min(updateEvaluationBodyQualityMin).max(updateEvaluationBodyQualityMax),
@@ -525,11 +532,12 @@ export const UpdateEvaluationBody = zod.object({
   "achievement": zod.number().min(updateEvaluationBodyAchievementMin).max(updateEvaluationBodyAchievementMax)
 })
 
+export const updateEvaluationResponseOneExpectedMonthRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])$');
 export const updateEvaluationResponseOneTasksMin = 0;
-export const updateEvaluationResponseOneTasksMax = 100000;
+export const updateEvaluationResponseOneTasksMax = 2147483647;
 
 export const updateEvaluationResponseOneTicketsMin = 0;
-export const updateEvaluationResponseOneTicketsMax = 100000;
+export const updateEvaluationResponseOneTicketsMax = 2147483647;
 
 export const updateEvaluationResponseOneQualityMin = 0;
 export const updateEvaluationResponseOneQualityMax = 5;
@@ -559,6 +567,7 @@ export const updateEvaluationResponseOneAchievementMax = 5;
 
 export const UpdateEvaluationResponse = zod.object({
   "employeeId": zod.int(),
+  "expectedMonth": zod.string().regex(updateEvaluationResponseOneExpectedMonthRegExp).optional().describe('Automatically supplied by the form; reject a stale open form after month rollover. Cannot select the server-owned recording month.'),
   "tasks": zod.int().min(updateEvaluationResponseOneTasksMin).max(updateEvaluationResponseOneTasksMax),
   "tickets": zod.int().min(updateEvaluationResponseOneTicketsMin).max(updateEvaluationResponseOneTicketsMax),
   "quality": zod.number().min(updateEvaluationResponseOneQualityMin).max(updateEvaluationResponseOneQualityMax),
@@ -570,8 +579,9 @@ export const UpdateEvaluationResponse = zod.object({
   "compliance": zod.number().min(updateEvaluationResponseOneComplianceMin).max(updateEvaluationResponseOneComplianceMax),
   "achievement": zod.number().min(updateEvaluationResponseOneAchievementMin).max(updateEvaluationResponseOneAchievementMax)
 }).and(zod.object({
-  "id": zod.int(),
-  "date": zod.string(),
+  "id": zod.int().nullable(),
+  "month": zod.string(),
+  "source": zod.enum(['monthly', 'legacy']),
   "updatedAt": zod.string(),
   "score": zod.number()
 }))
@@ -585,11 +595,38 @@ export const DeleteEvaluationResponse = zod.void()
 
 
 /**
- * Returns details for the supplied month and/or exact date. If neither is supplied, defaults to the current calendar month in Asia/Riyadh; never implicitly returns all history.
+ * @deprecated
+ */
+export const RetiredDailyEvaluationResponse = zod.void()
+
+
+/**
+ * @deprecated
+ */
+export const RetiredDailyEvaluationUpdateParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const RetiredDailyEvaluationUpdateResponse = zod.void()
+
+
+/**
+ * @deprecated
+ */
+export const RetiredDailyEvaluationDeleteParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const RetiredDailyEvaluationDeleteResponse = zod.void()
+
+
+/**
+ * One evaluation per employee for a selected month. Existing daily records are grouped as count totals and criterion averages unless a monthly replacement exists. Defaults to the current Riyadh month. Current reports show active employees; historical months and archive mode preserve evaluated archived employees.
  */
 export const GetReportQueryParams = zod.object({
   "month": zod.coerce.string().optional(),
   "date": zod.coerce.string().optional(),
+  "includeArchived": zod.enum(['true', 'false']).optional(),
   "shift": zod.enum(['all', 'morning', 'evening', 'night']).optional()
 })
 
@@ -598,11 +635,12 @@ export const getReportResponseEmployeesItemOneNameMax = 120;
 export const getReportResponseEmployeesItemOneSortOrderMin = 0;
 export const getReportResponseEmployeesItemOneSortOrderMax = 1000000;
 
+export const getReportResponseEvaluationsItemOneExpectedMonthRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])$');
 export const getReportResponseEvaluationsItemOneTasksMin = 0;
-export const getReportResponseEvaluationsItemOneTasksMax = 100000;
+export const getReportResponseEvaluationsItemOneTasksMax = 2147483647;
 
 export const getReportResponseEvaluationsItemOneTicketsMin = 0;
-export const getReportResponseEvaluationsItemOneTicketsMax = 100000;
+export const getReportResponseEvaluationsItemOneTicketsMax = 2147483647;
 
 export const getReportResponseEvaluationsItemOneQualityMin = 0;
 export const getReportResponseEvaluationsItemOneQualityMax = 5;
@@ -632,6 +670,8 @@ export const getReportResponseEvaluationsItemOneAchievementMax = 5;
 
 export const GetReportResponse = zod.object({
   "today": zod.string(),
+  "currentMonth": zod.string(),
+  "month": zod.string(),
   "employees": zod.array(zod.object({
   "name": zod.string().min(1).max(getReportResponseEmployeesItemOneNameMax),
   "shift": zod.enum(['morning', 'evening', 'night']),
@@ -641,6 +681,7 @@ export const GetReportResponse = zod.object({
 }))),
   "evaluations": zod.array(zod.object({
   "employeeId": zod.int(),
+  "expectedMonth": zod.string().regex(getReportResponseEvaluationsItemOneExpectedMonthRegExp).optional().describe('Automatically supplied by the form; reject a stale open form after month rollover. Cannot select the server-owned recording month.'),
   "tasks": zod.int().min(getReportResponseEvaluationsItemOneTasksMin).max(getReportResponseEvaluationsItemOneTasksMax),
   "tickets": zod.int().min(getReportResponseEvaluationsItemOneTicketsMin).max(getReportResponseEvaluationsItemOneTicketsMax),
   "quality": zod.number().min(getReportResponseEvaluationsItemOneQualityMin).max(getReportResponseEvaluationsItemOneQualityMax),
@@ -652,8 +693,9 @@ export const GetReportResponse = zod.object({
   "compliance": zod.number().min(getReportResponseEvaluationsItemOneComplianceMin).max(getReportResponseEvaluationsItemOneComplianceMax),
   "achievement": zod.number().min(getReportResponseEvaluationsItemOneAchievementMin).max(getReportResponseEvaluationsItemOneAchievementMax)
 }).and(zod.object({
-  "id": zod.int(),
-  "date": zod.string(),
+  "id": zod.int().nullable(),
+  "month": zod.string(),
+  "source": zod.enum(['monthly', 'legacy']),
   "updatedAt": zod.string(),
   "score": zod.number()
 })))

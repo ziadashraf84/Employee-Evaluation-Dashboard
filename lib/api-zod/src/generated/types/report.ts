@@ -10,6 +10,8 @@ import type { Evaluation } from './evaluation';
 
 export interface Report {
   today: string;
+  currentMonth: string;
+  month: string;
   employees: Employee[];
   evaluations: Evaluation[];
 }

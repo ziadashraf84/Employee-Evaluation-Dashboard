@@ -1,4 +1,3 @@
-import type { Evaluation } from '@workspace/api-client-react';
 import { CRITERIA, fmt, totals, type Row } from '@/lib/perf';
 import { cn } from '@/lib/utils';
 import { ShiftBadge } from './shift-badge';
@@ -10,8 +9,8 @@ function scoreTone(s: number | null) {
   return 'text-primary';
 }
 
-export function ReportTable({ rows, evaluations, onPick }: { rows: Row[]; evaluations: Evaluation[]; onPick?: (id: number) => void }) {
-  const t = totals(rows, evaluations);
+export function ReportTable({ rows, onPick }: { rows: Row[]; onPick?: (id: number) => void }) {
+  const t = totals(rows);
   const dash = <span className="text-muted-foreground/70">—</span>;
   return (
     <div className="rounded-lg border bg-card no-print">
@@ -22,7 +21,6 @@ export function ReportTable({ rows, evaluations, onPick }: { rows: Row[]; evalua
               <th className="px-2 py-2 w-8">#</th>
               <th className="px-3 py-2 text-left min-w-[180px] sticky left-0 bg-[hsl(210_52%_17%)] z-10">Employee</th>
               <th className="px-2 py-2">Shift</th>
-              <th className="px-2 py-2">Days</th>
               <th className="px-2 py-2">Tasks<div className="text-[9px] opacity-60 font-normal">total</div></th>
               <th className="px-2 py-2">Tickets<div className="text-[9px] opacity-60 font-normal">total</div></th>
               {CRITERIA.map((c) => (
@@ -39,12 +37,11 @@ export function ReportTable({ rows, evaluations, onPick }: { rows: Row[]; evalua
                 style={{ animationDelay: `${Math.min(i, 20) * 18}ms` }}
                 onClick={() => onPick?.(r.employee.id)}
                 data-testid={`row-employee-${r.employee.id}`}
-                title={onPick ? 'Click to load this employee into today\'s evaluation form' : undefined}
+                title={onPick ? 'Click to load this employee into the monthly evaluation form' : undefined}
               >
                 <td className="num text-center text-muted-foreground px-2">{i + 1}</td>
                 <td className="px-3 py-1.5 font-medium sticky left-0 bg-card z-[1]">{r.employee.name}</td>
                 <td className="text-center px-1"><ShiftBadge shift={r.employee.shift} /></td>
-                <td className="num text-center">{r.days || dash}</td>
                 <td className="num text-center">{r.tasks ?? dash}</td>
                 <td className="num text-center">{r.tickets ?? dash}</td>
                 {CRITERIA.map((c) => (
@@ -61,7 +58,6 @@ export function ReportTable({ rows, evaluations, onPick }: { rows: Row[]; evalua
               <td />
               <td className="px-3 py-2 sticky left-0 bg-secondary">Total / average</td>
               <td className="text-center num text-[11px]">{t.evaluated}/{t.employees}</td>
-              <td className="num text-center">{t.entries}</td>
               <td className="num text-center">{t.tasks ?? '—'}</td>
               <td className="num text-center">{t.tickets ?? '—'}</td>
               {CRITERIA.map((c) => (

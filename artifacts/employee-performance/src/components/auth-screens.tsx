@@ -42,7 +42,7 @@ export function LandingPage() {
             Every shift, <span className="text-primary">on the record.</span>
           </h1>
           <p className="text-muted-foreground mt-5 max-w-lg text-[15px] leading-relaxed">
-            Ashraf Mansour is the evaluation ledger supervisors keep for their teams: daily scores, monthly reports and a read-only archive.
+            Ashraf Mansour is the evaluation ledger supervisors keep for their teams: monthly scores, shift schedules and a read-only archive.
             Create an account and verify your email, then wait for your administrator to approve access and assign your role.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
@@ -58,8 +58,8 @@ export function LandingPage() {
         <div className="rise rounded-xl border bg-card p-5 space-y-3" style={{ animationDelay: '120ms' }}>
           {[
             { icon: BarChart3, t: 'Monthly reports', d: 'Scores, tasks and tickets per employee, ready to print or export.' },
-            { icon: Archive, t: 'Read-only archive', d: 'Past days are locked. Nobody rewrites history, including admins.' },
-            { icon: Users, t: 'Roles that fit the floor', d: 'Editors manage the roster, evaluators record today, viewers read.' },
+            { icon: Archive, t: 'Read-only archive', d: 'Past months are locked. Nobody rewrites history, including admins.' },
+            { icon: Users, t: 'Roles that fit the floor', d: 'Editors manage the roster, evaluators record the current month, viewers read.' },
             { icon: ShieldCheck, t: 'Administrator approval', d: 'Verify your email first. Only administrators can activate accounts and assign roles.' },
           ].map((f) => (
             <div key={f.t} className="flex gap-3 rounded-lg border bg-background/60 p-3">

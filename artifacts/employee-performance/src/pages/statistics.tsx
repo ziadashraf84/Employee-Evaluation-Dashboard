@@ -73,7 +73,7 @@ export default function StatisticsPage() {
           </Button>
         </div>
       </div>
-      <div className="print-only text-[9px]">Printed: {riyadhToday()} · Average score = mean of each employee's monthly mean daily score</div>
+      <div className="print-only text-[9px]">Printed: {riyadhToday()} · Average score = mean of each employee's monthly score</div>
 
       {stats.isError ? (
         <ErrorPanel error={stats.error} onRetry={() => stats.refetch()} />

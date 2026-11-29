@@ -9,13 +9,18 @@
 export interface EvaluationInput {
   employeeId: number;
   /**
+     * Automatically supplied by the form; reject a stale open form after month rollover. Cannot select the server-owned recording month.
+     * @pattern ^\d{4}-(0[1-9]|1[0-2])$
+     */
+  expectedMonth?: string;
+  /**
      * @minimum 0
-     * @maximum 100000
+     * @maximum 2147483647
      */
   tasks: number;
   /**
      * @minimum 0
-     * @maximum 100000
+     * @maximum 2147483647
      */
   tickets: number;
   /**

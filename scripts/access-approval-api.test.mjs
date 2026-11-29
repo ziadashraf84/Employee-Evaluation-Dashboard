@@ -62,7 +62,7 @@ try {
   assert.equal((await record(registrant)).status, "disabled");
   await request(admin, `/access/users/${pending.id}`, { method: "PATCH", body: { enabled: true, role: "viewer" } });
   assert.equal((await request(registrant, "/access/me")).user.role, "viewer");
-  await request(registrant, "/evaluations", { method: "POST", body: {}, expected: 403 });
+  await request(registrant, "/monthly-evaluations", { method: "POST", body: {}, expected: 403 });
   await request(admin, `/access/users/${pending.id}`, { method: "DELETE", expected: 204 });
   for (let n = 0; n < 3; n++) await request(registrant, "/access/me", { expected: 401 });
   assert.equal(await record(registrant), undefined);

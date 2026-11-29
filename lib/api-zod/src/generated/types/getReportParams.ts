@@ -5,10 +5,12 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { GetReportIncludeArchived } from './getReportIncludeArchived';
 import type { GetReportShift } from './getReportShift';
 
 export type GetReportParams = {
 month?: string;
 date?: string;
+includeArchived?: GetReportIncludeArchived;
 shift?: GetReportShift;
 };

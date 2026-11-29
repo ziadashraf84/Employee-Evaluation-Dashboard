@@ -21,3 +21,4 @@ export * from "./employees";
 export * from "./evaluations";
 export * from "./access-users";
 export * from "./monthly-schedules";
+export * from "./monthly-evaluations";

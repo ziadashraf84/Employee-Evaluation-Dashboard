@@ -21,7 +21,7 @@ assert.deepEqual(calendar.assignmentFor({ ...employee, overrides: [{ day: 6, ass
 assert.equal(calendar.shiftDuration({ key: "night", startTime: "23:00", endTime: "07:00" }), 8);
 assert.equal(calendar.crossesMidnight({ key: "night", startTime: "23:00", endTime: "07:00" }), true);
 assert.equal(calendar.shiftHoursValid({ key: "morning", startTime: "08:00", endTime: "08:00" }), false);
-const csv = calendar.buildScheduleCsv({
+const schedule = {
   month: "2026-12", revision: 1, updatedAt: null,
   shifts: [
     { key: "morning", startTime: "08:00", endTime: "16:00" },
@@ -29,10 +29,30 @@ const csv = calendar.buildScheduleCsv({
     { key: "night", startTime: "23:00", endTime: "07:00" },
   ],
   employees: [employee],
-});
+};
+const csv = calendar.buildScheduleCsv(schedule);
 assert.ok(csv.startsWith("\uFEFF"));
 assert.ok(csv.includes("31 Thu"), "CSV contains the final day of a long month.");
 assert.ok(csv.includes("23:00 - 07:00 (+1 day)"));
 assert.ok(csv.includes("'=HYPERLINK"), "Editable names cannot execute spreadsheet formulas.");
 assert.ok(csv.includes("Fri Sat"));
-console.log("PASS: schedule weekdays, independent days off, overrides, overnight hours and complete formula-safe CSV.");
+const active = [
+  { id: 100002, name: "New colleague", shift: "night", sortOrder: 0 },
+  { id: employee.employeeId, name: "Renamed colleague", shift: "evening", sortOrder: 1 },
+];
+const dirtySchedule = {
+  ...schedule,
+  shifts: schedule.shifts.map(s => s.key === "morning" ? { ...s, startTime: "09:30" } : s),
+  employees: [{ ...employee, weeklyDaysOff: [0, 1], overrides: [{ day: 20, assignment: "vacation" }] }],
+};
+const synced = calendar.reconcileRoster(dirtySchedule, active);
+assert.deepEqual(synced.employees.map(e => e.employeeId), active.map(e => e.id), "Active roster order is retained.");
+assert.deepEqual(synced.employees[1].weeklyDaysOff, [0, 1], "Unsaved weekly pattern survives synchronization.");
+assert.deepEqual(synced.employees[1].overrides, [{ day: 20, assignment: "vacation" }], "Unsaved individual day edit survives.");
+assert.equal(synced.shifts[0].startTime, "09:30", "Unsaved hours survive.");
+assert.equal(synced.employees[1].name, "Renamed colleague");
+assert.equal(synced.employees[1].defaultShift, employee.defaultShift, "Personal schedule assignment is not reset by master-shift edits.");
+assert.deepEqual(synced.employees[0].weeklyDaysOff, []);
+assert.equal(calendar.reconcileRoster(synced, active), synced, "Repeated roster refresh is a no-op.");
+assert.deepEqual(calendar.reconcileRoster(synced, active.slice(0, 1)).employees.map(e => e.employeeId), [100002]);
+console.log("PASS: calendar/off/overnight/CSV rules plus automatic roster order, rename, add/remove and preservation of unsaved hours and day patterns.");
