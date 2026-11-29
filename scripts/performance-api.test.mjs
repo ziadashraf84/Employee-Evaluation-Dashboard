@@ -19,12 +19,23 @@ async function request(path, method = "GET", body, expected = 200) {
   assert.equal(res.status, expected, `${method} ${path}: ${res.status} ${await (res.status === expected ? Promise.resolve("") : res.text())}`);
   return res.status === 204 ? null : res.json();
 }
+async function versions() {
+  return new Map((await pool.query("SELECT id,xmin::text AS version FROM employees WHERE archived=false")).rows.map(e => [e.id, e.version]));
+}
+async function unchanged(before, except = []) {
+  const after = await versions();
+  for (const [id, version] of before) {
+    if (!except.includes(id)) assert.equal(after.get(id), version, `Employee ${id} should not be rewritten`);
+  }
+}
 
 try {
   original = await request("/employees");
   for (const name of ["Order test A", "Order test B"]) {
+    const before = await versions();
     const employee = await request("/employees", "POST", { name, shift: "morning" }, 201);
     created.push(employee.id);
+    await unchanged(before);
   }
   const all = [...original.map(e => e.id), ...created];
   const reversed = [...all].reverse();
@@ -34,6 +45,40 @@ try {
   await request("/employees/order", "PUT", { employeeIds: [created[0]] }, 400);
   await request(`/employees/${created[0]}`, "PUT", { name: "Order test A", shift: "night", sortOrder: 0 });
   assert.equal((await request("/employees"))[0].id, created[0], "Position field moves an employee");
+  let before = await versions();
+  await request(`/employees/${created[0]}`, "PUT", { name: "Order test A renamed", shift: "night", sortOrder: 0 });
+  await unchanged(before, [created[0]]);
+  before = await versions();
+  await request(`/employees/${created[0]}`, "PUT", { name: "Order test A", shift: "night" });
+  await unchanged(before, [created[0]]);
+  const currentOrder = (await request("/employees")).map(e => e.id);
+  before = await versions();
+  await request("/employees/order", "PUT", { employeeIds: currentOrder });
+  await unchanged(before);
+  const swapped = [...currentOrder];
+  [swapped[0], swapped[1]] = [swapped[1], swapped[0]];
+  await request("/employees/order", "PUT", { employeeIds: swapped });
+  await unchanged(before, swapped.slice(0, 2));
+
+  // Concurrent append/move requests are serialized by the roster transaction,
+  // not by individual employee writes, and preserve every saved employee.
+  const appended = await Promise.all(["C", "D"].map(name =>
+    request("/employees", "POST", { name: `Order test ${name}`, shift: "morning" }, 201)));
+  created.push(...appended.map(e => e.id));
+  const withAppends = (await request("/employees")).map(e => e.id);
+  assert.deepEqual(withAppends.slice(0, swapped.length), swapped);
+  assert.deepEqual(new Set(withAppends.slice(swapped.length)), new Set(appended.map(e => e.id)));
+  function move(ids, id, position) {
+    const result = ids.filter(i => i !== id);
+    result.splice(position, 0, id);
+    return result;
+  }
+  await Promise.all(appended.map((e, index) =>
+    request(`/employees/${e.id}`, "PUT", { name: e.name, shift: e.shift, sortOrder: index })));
+  const concurrentOrder = (await request("/employees")).map(e => e.id);
+  const serialA = move(move(withAppends, appended[0].id, 0), appended[1].id, 1);
+  const serialB = move(move(withAppends, appended[1].id, 1), appended[0].id, 0);
+  assert.ok([serialA, serialB].some(ids => ids.every((id, i) => concurrentOrder[i] === id)));
 
   const values = { employeeId: created[0], tasks: 7, tickets: 14, quality: 5, communication: 5, teamwork: 5, initiative: 5, problemSolving: 5, timeManagement: 5, compliance: 5, achievement: 5 };
   const report = await request("/report");
@@ -112,6 +157,12 @@ try {
 
   await request(`/employees/${created[0]}`, "DELETE", undefined, 204);
   assert.ok(!(await request("/employees")).some(e => e.id === created[0]), "Archived employee is absent from active roster");
+  const afterArchive = (await request("/employees")).map(e => e.id);
+  before = await versions();
+  const afterGap = await request("/employees", "POST", { name: "Order test after archive", shift: "morning" }, 201);
+  created.push(afterGap.id);
+  assert.deepEqual((await request("/employees")).map(e => e.id), [...afterArchive, afterGap.id], "Append preserves gaps without changing saved order");
+  await unchanged(before);
   const history = await request("/report?month=2001-02");
   assert.ok(history.evaluations.some(e => e.id === oldId), "Employee removal preserves history");
   assert.ok(history.employees.some(e => e.id === created[0]), "Archived employee still has a name in historical reports");

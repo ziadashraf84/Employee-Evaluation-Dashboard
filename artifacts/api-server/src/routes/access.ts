@@ -10,6 +10,7 @@ import {
 import { currentAccessUser, requirePermission, identityRealm } from "../middlewares/access";
 import { permissionsFor } from "../lib/access-policy";
 import { permanentlyDeleteAccessUser } from "../lib/access-deletion";
+import { coordinateAccess, emailKey } from "../lib/access-coordination";
 
 const router: IRouter = Router();
 router.get("/access/me", (_req, res): void => {
@@ -46,10 +47,12 @@ router.patch("/access/users/:id", async (req, res): Promise<void> => {
   if (!params.success || !parsed.success || (parsed.data.role === undefined && parsed.data.enabled === undefined)) {
     res.status(400).json({ error: "Choose a role or access status." }); return;
   }
-  const result = await db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(884823)`);
+  const [snapshot] = await db.select().from(accessUsersTable).where(eq(accessUsersTable.id, params.data.id));
+  if (!snapshot) { res.status(404).json({ error: "User not found." }); return; }
+  const result = await coordinateAccess([emailKey(snapshot.email)], async (tx, guard) => {
     const [previous] = await tx.select().from(accessUsersTable).where(eq(accessUsersTable.id, params.data.id));
     if (!previous || previous.status === "deleted") return { kind: "missing" as const };
+    await guard.lock([emailKey(previous.email)]);
     if (previous.isOwner || previous.id === currentAccessUser(res).id) return { kind: "protected" as const };
     if (parsed.data.enabled === true && (!previous.clerkUserId || previous.clerkRealm !== identityRealm || previous.status === "invited")) {
       return { kind: "unregistered" as const };
@@ -67,7 +70,10 @@ router.patch("/access/users/:id", async (req, res): Promise<void> => {
   if (result.kind === "unregistered") { res.status(409).json({ error: "This user must register and verify their email in this environment before approval." }); return; }
   if (result.kind === "role_required") { res.status(400).json({ error: "Choose a role when approving or re-enabling a user." }); return; }
   if (result.user.status === "disabled" && result.user.clerkInvitationId) {
-    try { await clerkClient.invitations.revokeInvitation(result.user.clerkInvitationId); }
+    try {
+      await coordinateAccess([emailKey(result.user.email)], (_tx, guard) =>
+        guard.provider(() => clerkClient.invitations.revokeInvitation(result.user.clerkInvitationId!)));
+    }
     catch { req.log.warn("The pending invitation could not be revoked; app access is already disabled"); }
   }
   res.json(UpdateAccessUserResponse.parse(result.user));

@@ -21,10 +21,17 @@ const score = (data: Record<(typeof criteria)[number], number>) =>
   Math.round(criteria.reduce((sum, key) => sum + data[key], 0) / 40 * 10000) / 100;
 
 // Serialize changes to the roster so insertion, moving and editing cannot lose an order.
-async function applyOrder(tx: Pick<typeof db, "update">, ids: number[]) {
-  for (const [sortOrder, id] of ids.entries()) {
-    await tx.update(employeesTable).set({ sortOrder }).where(eq(employeesTable.id, id));
-  }
+async function applyOrder(tx: Pick<typeof db, "execute">, ids: number[], active: { id: number; sortOrder: number }[]) {
+  const previous = new Map(active.map(e => [e.id, e.sortOrder]));
+  const changed = ids.flatMap((id, sortOrder) =>
+    previous.get(id) === sortOrder ? [] : [sql`(${id}::int, ${sortOrder}::int)`]);
+  if (!changed.length) return;
+  await tx.execute(sql`
+    UPDATE ${employeesTable} SET sort_order = desired.sort_order
+    FROM (VALUES ${sql.join(changed, sql`, `)}) AS desired(id, sort_order)
+    WHERE ${employeesTable.id} = desired.id
+      AND ${employeesTable.sortOrder} IS DISTINCT FROM desired.sort_order
+  `);
 }
 router.put("/employees/order", requirePermission("editEmployees"), async (req, res): Promise<void> => {
   const parsed = ReorderEmployeesBody.safeParse(req.body);
@@ -35,8 +42,9 @@ router.put("/employees/order", requirePermission("editEmployees"), async (req, r
     await tx.execute(sql`select pg_advisory_xact_lock(884822)`);
     const active = await tx.select().from(employeesTable).where(eq(employeesTable.archived, false));
     const ids = parsed.data.employeeIds;
-    if (ids.length !== active.length || active.some(e => !ids.includes(e.id))) return null;
-    await applyOrder(tx, ids);
+    const requested = new Set(ids);
+    if (ids.length !== active.length || active.some(e => !requested.has(e.id))) return null;
+    await applyOrder(tx, ids, active);
     return tx.select().from(employeesTable).where(eq(employeesTable.archived, false)).orderBy(employeesTable.sortOrder, employeesTable.id);
   });
   if (!result) { res.status(400).json({ error: "The employee list changed. Refresh and try again." }); return; }
@@ -76,10 +84,16 @@ router.post("/employees", requirePermission("editEmployees"), async (req, res): 
     await tx.execute(sql`select pg_advisory_xact_lock(884822)`);
     const active = await tx.select().from(employeesTable).where(eq(employeesTable.archived, false)).orderBy(employeesTable.sortOrder, employeesTable.id);
     const position = Math.min(parsed.data.sortOrder ?? active.length, active.length);
-    const [created] = await tx.insert(employeesTable).values({ ...parsed.data, name: parsed.data.name.trim(), sortOrder: position }).returning();
-    const ids = active.map(e => e.id);
-    ids.splice(position, 0, created.id);
-    await applyOrder(tx, ids);
+    const appending = position === active.length;
+    // Archiving can leave gaps. Append after the last stored position without
+    // renumbering existing employees or introducing a tie.
+    const sortOrder = appending ? (active.at(-1)?.sortOrder ?? -1) + 1 : position;
+    const [created] = await tx.insert(employeesTable).values({ ...parsed.data, name: parsed.data.name.trim(), sortOrder }).returning();
+    if (!appending) {
+      const ids = active.map(e => e.id);
+      ids.splice(position, 0, created.id);
+      await applyOrder(tx, ids, [...active, created]);
+    }
     return created;
   });
   res.status(201).json(CreateEmployeeResponse.parse(employee));
@@ -96,10 +110,16 @@ router.put("/employees/:id", requirePermission("editEmployees"), async (req, res
     const previousPosition = active.findIndex(e => e.id === params.data.id);
     if (previousPosition === -1) return null;
     const position = Math.min(parsed.data.sortOrder ?? previousPosition, active.length - 1);
-    const [updated] = await tx.update(employeesTable).set({ name: parsed.data.name.trim(), shift: parsed.data.shift, sortOrder: position }).where(eq(employeesTable.id, params.data.id)).returning();
-    const ids = active.filter(e => e.id !== params.data.id).map(e => e.id);
-    ids.splice(position, 0, updated.id);
-    await applyOrder(tx, ids);
+    const moving = position !== previousPosition;
+    const [updated] = await tx.update(employeesTable).set({
+      name: parsed.data.name.trim(), shift: parsed.data.shift,
+      ...(moving ? { sortOrder: position } : {}),
+    }).where(eq(employeesTable.id, params.data.id)).returning();
+    if (moving) {
+      const ids = active.filter(e => e.id !== params.data.id).map(e => e.id);
+      ids.splice(position, 0, updated.id);
+      await applyOrder(tx, ids, active.map(e => e.id === updated.id ? updated : e));
+    }
     return updated;
   });
   if (!employee) { res.status(404).json({ error: "Employee not found." }); return; }
