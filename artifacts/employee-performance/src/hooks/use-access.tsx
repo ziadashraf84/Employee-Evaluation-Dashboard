@@ -27,9 +27,9 @@ export const ROLE_LABEL: Record<AccessUser['role'], string> = {
 };
 
 export const ROLE_DESCRIPTION: Record<'editor' | 'evaluator' | 'viewer', string> = {
-  editor: 'Edit all business data: employees, order and today\'s evaluations.',
+  editor: 'Edit business data: employees, order, monthly schedules and today\'s evaluations.',
   evaluator: 'Record today\'s evaluations only.',
-  viewer: 'Read only. Reports, archive, statistics and exports.',
+  viewer: 'Read only. Reports, schedules, archive, statistics and exports.',
 };
 
 export const STATUS_LABEL: Record<AccessUser['status'], string> = {

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useClerk } from '@clerk/react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Archive, BarChart3, LineChart, LogOut, ShieldCheck, Users } from 'lucide-react';
+import { Archive, BarChart3, CalendarDays, LineChart, LogOut, ShieldCheck, Users } from 'lucide-react';
 import { dateLabel, riyadhToday } from '@/lib/perf';
 import { cn } from '@/lib/utils';
 import { useAccess, ROLE_LABEL } from '@/hooks/use-access';
@@ -10,6 +10,7 @@ import { BrandMark, basePath } from '@/components/auth-screens';
 
 const NAV = [
   { href: '/report', label: 'Monthly report', icon: BarChart3, id: 'report', admin: false },
+  { href: '/schedule', label: 'Monthly Schedule', icon: CalendarDays, id: 'schedule', admin: false },
   { href: '/statistics', label: 'Statistics', icon: LineChart, id: 'statistics', admin: false },
   { href: '/employees', label: 'Employees', icon: Users, id: 'employees', admin: false },
   { href: '/history', label: 'Archive', icon: Archive, id: 'history', admin: false },
@@ -30,8 +31,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Link href="/report" className="flex items-center gap-2.5" data-testid="link-home">
             <BrandMark />
             <span className="leading-tight">
-              <span className="block font-display text-lg font-bold">Ada</span>
-              <span className="block text-[11px] opacity-70">Supervisor evaluation ledger</span>
+              <span className="block font-display text-lg font-bold">Ashraf Mansour</span>
+              <span className="block text-[11px] opacity-70">NOC evaluations and shift roster</span>
             </span>
           </Link>
           <nav className="flex gap-1 overflow-x-auto order-3 md:order-none w-full md:w-auto">

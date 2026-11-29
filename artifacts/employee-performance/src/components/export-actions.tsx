@@ -5,9 +5,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useToast } from '@/hooks/use-toast';
 import { downloadText } from '@/lib/perf';
 
-type Props = { getCsv: () => string; fileName: string; periodLabel: string; disabled?: boolean };
+type Props = { getCsv: () => string; fileName: string; periodLabel: string; disabled?: boolean; docLabel?: string; docTitle?: string };
 
-export function ExportActions({ getCsv, fileName, periodLabel, disabled }: Props) {
+export function ExportActions({ getCsv, fileName, periodLabel, disabled, docLabel = 'report', docTitle = 'Monthly performance report' }: Props) {
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
 
@@ -21,7 +21,7 @@ export function ExportActions({ getCsv, fileName, periodLabel, disabled }: Props
     const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
     if (nav.share && nav.canShare?.({ files: [file] })) {
       try {
-        await nav.share({ files: [file], title: `Performance report: ${periodLabel}`, text: `Monthly performance report: ${periodLabel}` });
+        await nav.share({ files: [file], title: `${docTitle}: ${periodLabel}`, text: `${docTitle}: ${periodLabel}` });
         return;
       } catch (e) {
         if (e instanceof DOMException && e.name === 'AbortError') return;
@@ -47,9 +47,9 @@ export function ExportActions({ getCsv, fileName, periodLabel, disabled }: Props
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader >
-            <DialogTitle>Share report</DialogTitle>
+            <DialogTitle>Share {docLabel}</DialogTitle>
             <DialogDescription>
-              Your browser cannot share files directly. Download the report file, then attach it to an email or chat.
+              Your browser cannot share files directly. Download the {docLabel} file, then attach it to an email or chat.
             </DialogDescription>
           </DialogHeader>
           <div className="rounded-md border bg-secondary px-3 py-2 text-sm">

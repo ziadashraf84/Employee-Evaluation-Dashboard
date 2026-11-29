@@ -8,6 +8,154 @@
 import * as zod from 'zod';
 
 
+export const getMonthlyScheduleQueryMonthRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])$');
+
+
+export const GetMonthlyScheduleQueryParams = zod.object({
+  "month": zod.coerce.string().regex(getMonthlyScheduleQueryMonthRegExp)
+})
+
+export const getMonthlyScheduleResponseOneRevisionMin = 0;
+
+export const getMonthlyScheduleResponseOneShiftsItemStartTimeRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
+export const getMonthlyScheduleResponseOneShiftsItemEndTimeRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
+export const getMonthlyScheduleResponseOneShiftsMin = 3;
+export const getMonthlyScheduleResponseOneShiftsMax = 3;
+
+
+export const getMonthlyScheduleResponseOneEmployeesItemNameMax = 120;
+
+export const getMonthlyScheduleResponseOneEmployeesItemWeeklyDaysOffItemMin = 0;
+export const getMonthlyScheduleResponseOneEmployeesItemWeeklyDaysOffItemMax = 6;
+
+export const getMonthlyScheduleResponseOneEmployeesItemWeeklyDaysOffMax = 7;
+
+export const getMonthlyScheduleResponseOneEmployeesItemOverridesItemDayMax = 31;
+
+export const getMonthlyScheduleResponseOneEmployeesItemOverridesMax = 31;
+
+export const getMonthlyScheduleResponseOneEmployeesMax = 2000;
+
+
+
+export const GetMonthlyScheduleResponse = zod.object({
+  "revision": zod.int().min(getMonthlyScheduleResponseOneRevisionMin),
+  "shifts": zod.array(zod.object({
+  "key": zod.enum(['morning', 'evening', 'night']),
+  "startTime": zod.string().regex(getMonthlyScheduleResponseOneShiftsItemStartTimeRegExp),
+  "endTime": zod.string().regex(getMonthlyScheduleResponseOneShiftsItemEndTimeRegExp)
+})).min(getMonthlyScheduleResponseOneShiftsMin).max(getMonthlyScheduleResponseOneShiftsMax),
+  "employees": zod.array(zod.object({
+  "employeeId": zod.int().min(1),
+  "name": zod.string().min(1).max(getMonthlyScheduleResponseOneEmployeesItemNameMax),
+  "defaultShift": zod.enum(['morning', 'evening', 'night']),
+  "weeklyDaysOff": zod.array(zod.int().min(getMonthlyScheduleResponseOneEmployeesItemWeeklyDaysOffItemMin).max(getMonthlyScheduleResponseOneEmployeesItemWeeklyDaysOffItemMax)).max(getMonthlyScheduleResponseOneEmployeesItemWeeklyDaysOffMax),
+  "overrides": zod.array(zod.object({
+  "day": zod.int().min(1).max(getMonthlyScheduleResponseOneEmployeesItemOverridesItemDayMax),
+  "assignment": zod.enum(['morning', 'evening', 'night', 'off', 'vacation'])
+})).max(getMonthlyScheduleResponseOneEmployeesItemOverridesMax)
+})).max(getMonthlyScheduleResponseOneEmployeesMax)
+}).and(zod.object({
+  "month": zod.string(),
+  "updatedAt": zod.string().nullable()
+}))
+
+
+export const saveMonthlySchedulePathMonthRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])$');
+
+
+export const SaveMonthlyScheduleParams = zod.object({
+  "month": zod.coerce.string().regex(saveMonthlySchedulePathMonthRegExp)
+})
+
+export const saveMonthlyScheduleBodyRevisionMin = 0;
+
+export const saveMonthlyScheduleBodyShiftsItemStartTimeRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
+export const saveMonthlyScheduleBodyShiftsItemEndTimeRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
+export const saveMonthlyScheduleBodyShiftsMin = 3;
+export const saveMonthlyScheduleBodyShiftsMax = 3;
+
+
+export const saveMonthlyScheduleBodyEmployeesItemNameMax = 120;
+
+export const saveMonthlyScheduleBodyEmployeesItemWeeklyDaysOffItemMin = 0;
+export const saveMonthlyScheduleBodyEmployeesItemWeeklyDaysOffItemMax = 6;
+
+export const saveMonthlyScheduleBodyEmployeesItemWeeklyDaysOffMax = 7;
+
+export const saveMonthlyScheduleBodyEmployeesItemOverridesItemDayMax = 31;
+
+export const saveMonthlyScheduleBodyEmployeesItemOverridesMax = 31;
+
+export const saveMonthlyScheduleBodyEmployeesMax = 2000;
+
+
+
+export const SaveMonthlyScheduleBody = zod.object({
+  "revision": zod.int().min(saveMonthlyScheduleBodyRevisionMin),
+  "shifts": zod.array(zod.object({
+  "key": zod.enum(['morning', 'evening', 'night']),
+  "startTime": zod.string().regex(saveMonthlyScheduleBodyShiftsItemStartTimeRegExp),
+  "endTime": zod.string().regex(saveMonthlyScheduleBodyShiftsItemEndTimeRegExp)
+})).min(saveMonthlyScheduleBodyShiftsMin).max(saveMonthlyScheduleBodyShiftsMax),
+  "employees": zod.array(zod.object({
+  "employeeId": zod.int().min(1),
+  "name": zod.string().min(1).max(saveMonthlyScheduleBodyEmployeesItemNameMax),
+  "defaultShift": zod.enum(['morning', 'evening', 'night']),
+  "weeklyDaysOff": zod.array(zod.int().min(saveMonthlyScheduleBodyEmployeesItemWeeklyDaysOffItemMin).max(saveMonthlyScheduleBodyEmployeesItemWeeklyDaysOffItemMax)).max(saveMonthlyScheduleBodyEmployeesItemWeeklyDaysOffMax),
+  "overrides": zod.array(zod.object({
+  "day": zod.int().min(1).max(saveMonthlyScheduleBodyEmployeesItemOverridesItemDayMax),
+  "assignment": zod.enum(['morning', 'evening', 'night', 'off', 'vacation'])
+})).max(saveMonthlyScheduleBodyEmployeesItemOverridesMax)
+})).max(saveMonthlyScheduleBodyEmployeesMax)
+})
+
+export const saveMonthlyScheduleResponseOneRevisionMin = 0;
+
+export const saveMonthlyScheduleResponseOneShiftsItemStartTimeRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
+export const saveMonthlyScheduleResponseOneShiftsItemEndTimeRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
+export const saveMonthlyScheduleResponseOneShiftsMin = 3;
+export const saveMonthlyScheduleResponseOneShiftsMax = 3;
+
+
+export const saveMonthlyScheduleResponseOneEmployeesItemNameMax = 120;
+
+export const saveMonthlyScheduleResponseOneEmployeesItemWeeklyDaysOffItemMin = 0;
+export const saveMonthlyScheduleResponseOneEmployeesItemWeeklyDaysOffItemMax = 6;
+
+export const saveMonthlyScheduleResponseOneEmployeesItemWeeklyDaysOffMax = 7;
+
+export const saveMonthlyScheduleResponseOneEmployeesItemOverridesItemDayMax = 31;
+
+export const saveMonthlyScheduleResponseOneEmployeesItemOverridesMax = 31;
+
+export const saveMonthlyScheduleResponseOneEmployeesMax = 2000;
+
+
+
+export const SaveMonthlyScheduleResponse = zod.object({
+  "revision": zod.int().min(saveMonthlyScheduleResponseOneRevisionMin),
+  "shifts": zod.array(zod.object({
+  "key": zod.enum(['morning', 'evening', 'night']),
+  "startTime": zod.string().regex(saveMonthlyScheduleResponseOneShiftsItemStartTimeRegExp),
+  "endTime": zod.string().regex(saveMonthlyScheduleResponseOneShiftsItemEndTimeRegExp)
+})).min(saveMonthlyScheduleResponseOneShiftsMin).max(saveMonthlyScheduleResponseOneShiftsMax),
+  "employees": zod.array(zod.object({
+  "employeeId": zod.int().min(1),
+  "name": zod.string().min(1).max(saveMonthlyScheduleResponseOneEmployeesItemNameMax),
+  "defaultShift": zod.enum(['morning', 'evening', 'night']),
+  "weeklyDaysOff": zod.array(zod.int().min(saveMonthlyScheduleResponseOneEmployeesItemWeeklyDaysOffItemMin).max(saveMonthlyScheduleResponseOneEmployeesItemWeeklyDaysOffItemMax)).max(saveMonthlyScheduleResponseOneEmployeesItemWeeklyDaysOffMax),
+  "overrides": zod.array(zod.object({
+  "day": zod.int().min(1).max(saveMonthlyScheduleResponseOneEmployeesItemOverridesItemDayMax),
+  "assignment": zod.enum(['morning', 'evening', 'night', 'off', 'vacation'])
+})).max(saveMonthlyScheduleResponseOneEmployeesItemOverridesMax)
+})).max(saveMonthlyScheduleResponseOneEmployeesMax)
+}).and(zod.object({
+  "month": zod.string(),
+  "updatedAt": zod.string().nullable()
+}))
+
+
 export const GetCurrentAccessResponse = zod.object({
   "user": zod.object({
   "id": zod.int(),

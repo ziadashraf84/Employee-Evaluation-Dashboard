@@ -138,7 +138,7 @@ function cell(v: string | number | null | undefined): string {
 export function buildCsv(rows: Row[], evaluations: Evaluation[], meta: { month: string; shift: ShiftFilter; search: string }) {
   const t = totals(rows, evaluations);
   const lines: (string | number | null)[][] = [
-    ['Monthly performance report - Ada'],
+    ['Monthly performance report - Ashraf Mansour'],
     ['Period', `${meta.month} (${monthLabel(meta.month)})`],
     ['Shift', SHIFT_FILTER_LABEL[meta.shift]],
     ['Search', meta.search || 'None'],
@@ -157,7 +157,7 @@ export function buildCsv(rows: Row[], evaluations: Evaluation[], meta: { month: 
 }
 
 export function csvFileName(month: string, shift: ShiftFilter) {
-  return `ada-report-${month}-${shift}.csv`;
+  return `ashraf-mansour-report-${month}-${shift}.csv`;
 }
 
 export function downloadText(content: string, filename: string) {

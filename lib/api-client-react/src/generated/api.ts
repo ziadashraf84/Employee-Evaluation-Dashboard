@@ -34,10 +34,13 @@ import type {
   EmployeeOrderInput,
   Evaluation,
   EvaluationInput,
+  GetMonthlyScheduleParams,
   GetReportDatesParams,
   GetReportParams,
   GetStatisticsParams,
   HealthStatus,
+  MonthlySchedule,
+  MonthlyScheduleInput,
   MonthlyStatistic,
   Report
 } from './api.schemas';
@@ -68,6 +71,191 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetMonthlyScheduleUrl = (params: GetMonthlyScheduleParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/schedules?${stringifiedParams}` : `/api/schedules`
+}
+
+export const getMonthlySchedule = async (params: GetMonthlyScheduleParams, options?: Parameters<typeof customFetch>[1]): Promise<MonthlySchedule> => {
+
+  return customFetch<MonthlySchedule>(getGetMonthlyScheduleUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMonthlyScheduleQueryKey = (params?: GetMonthlyScheduleParams,) => {
+    return [
+    `/api/schedules`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetMonthlyScheduleQueryOptions = <TData = Awaited<ReturnType<typeof getMonthlySchedule>>, TError = ErrorType<void>>(params: GetMonthlyScheduleParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMonthlySchedule>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMonthlyScheduleQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMonthlySchedule>>> = ({ signal }) => getMonthlySchedule(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMonthlySchedule>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMonthlyScheduleQueryResult = NonNullable<Awaited<ReturnType<typeof getMonthlySchedule>>>
+export type GetMonthlyScheduleQueryError = ErrorType<void>
+
+
+export function useGetMonthlySchedule<TData = Awaited<ReturnType<typeof getMonthlySchedule>>, TError = ErrorType<void>>(
+ params: GetMonthlyScheduleParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMonthlySchedule>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMonthlySchedule>>,
+          TError,
+          Awaited<ReturnType<typeof getMonthlySchedule>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMonthlySchedule<TData = Awaited<ReturnType<typeof getMonthlySchedule>>, TError = ErrorType<void>>(
+ params: GetMonthlyScheduleParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMonthlySchedule>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMonthlySchedule>>,
+          TError,
+          Awaited<ReturnType<typeof getMonthlySchedule>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMonthlySchedule<TData = Awaited<ReturnType<typeof getMonthlySchedule>>, TError = ErrorType<void>>(
+ params: GetMonthlyScheduleParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMonthlySchedule>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetMonthlySchedule<TData = Awaited<ReturnType<typeof getMonthlySchedule>>, TError = ErrorType<void>>(
+ params: GetMonthlyScheduleParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMonthlySchedule>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMonthlyScheduleQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSaveMonthlyScheduleUrl = (month: string,) => {
+
+
+
+
+  return `/api/schedules/${month}`
+}
+
+export const saveMonthlySchedule = async (month: string,
+    monthlyScheduleInput: MonthlyScheduleInput, options?: Parameters<typeof customFetch>[1]): Promise<MonthlySchedule> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MonthlySchedule>(getSaveMonthlyScheduleUrl(month),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(monthlyScheduleInput)
+  }
+);}
+
+
+
+
+
+export const getSaveMonthlyScheduleMutationKey = () => ['saveMonthlySchedule'] as const;
+
+export const getSaveMonthlyScheduleMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveMonthlySchedule>>, TError,SaveMonthlyScheduleMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveMonthlySchedule>>, TError,SaveMonthlyScheduleMutationVariables, TContext> => {
+
+const mutationKey = getSaveMonthlyScheduleMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveMonthlySchedule>>, SaveMonthlyScheduleMutationVariables> = (props) => {
+          const {month,data} = props ?? {};
+
+          return  saveMonthlySchedule(month,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveMonthlyScheduleMutationResult = NonNullable<Awaited<ReturnType<typeof saveMonthlySchedule>>>
+    export type SaveMonthlyScheduleMutationBody = BodyType<MonthlyScheduleInput>
+    export type SaveMonthlyScheduleMutationError = ErrorType<void>
+    export type SaveMonthlyScheduleMutationVariables = {month: string;data: BodyType<MonthlyScheduleInput>}
+
+    export const useSaveMonthlySchedule = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveMonthlySchedule>>, TError,SaveMonthlyScheduleMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveMonthlySchedule>>,
+        TError,
+        SaveMonthlyScheduleMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveMonthlyScheduleMutationOptions(options), queryClient);
+    }
 
 export const getGetCurrentAccessUrl = () => {
 
