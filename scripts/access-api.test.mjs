@@ -51,18 +51,18 @@ try {
   await request("/employees", { method: "POST", body: {}, expected: 403 });
   await request("/employees/order", { method: "PUT", body: {}, expected: 403 });
   const input = { employeeId, tasks: 1, tickets: 2, quality: 5, communication: 5, teamwork: 5, initiative: 5, problemSolving: 5, timeManagement: 5, compliance: 5, achievement: 5 };
-  const evaluation = await request("/evaluations", { method: "POST", body: input });
+  const evaluation = await request("/monthly-evaluations", { method: "POST", body: input });
   assert.equal(evaluation.score, 100);
-  const edited = await request(`/evaluations/${evaluation.id}`, { method: "PUT", body: { ...input, quality: 1 } });
+  const edited = await request(`/monthly-evaluations/${evaluation.id}`, { method: "PUT", body: { ...input, quality: 1 } });
   assert.equal(edited.score, 90);
-  await request(`/evaluations/${evaluation.id}`, { method: "DELETE", expected: 403 });
+  await request(`/monthly-evaluations/${evaluation.id}`, { method: "DELETE", expected: 403 });
 
   await role("viewer");
   const viewer = await request("/access/me");
   assert.equal(viewer.permissions.exportReports, true);
   assert.equal(viewer.permissions.writeEvaluations, false);
   for (const path of ["/report", "/employees", "/statistics"]) await request(path);
-  for (const [path, method] of [["/evaluations", "POST"], [`/evaluations/${evaluation.id}`, "PUT"], [`/employees/${employeeId}`, "DELETE"]]) {
+  for (const [path, method] of [["/monthly-evaluations", "POST"], [`/monthly-evaluations/${evaluation.id}`, "PUT"], [`/employees/${employeeId}`, "DELETE"]]) {
     await request(path, { method, body: input, expected: 403 });
   }
   await pool.query("UPDATE access_users SET status='disabled' WHERE email=$1 AND is_owner=false", [auth.email]);

@@ -121,13 +121,18 @@ export type Employee = EmployeeInput & {
 export interface EvaluationInput {
   employeeId: number;
   /**
+     * Automatically supplied by the form; reject a stale open form after month rollover. Cannot select the server-owned recording month.
+     * @pattern ^\d{4}-(0[1-9]|1[0-2])$
+     */
+  expectedMonth?: string;
+  /**
      * @minimum 0
-     * @maximum 100000
+     * @maximum 2147483647
      */
   tasks: number;
   /**
      * @minimum 0
-     * @maximum 100000
+     * @maximum 2147483647
      */
   tickets: number;
   /**
@@ -172,15 +177,27 @@ export interface EvaluationInput {
   achievement: number;
 }
 
-export type Evaluation = EvaluationInput & {
-  id: number;
-  date: string;
+export type EvaluationSource = typeof EvaluationSource[keyof typeof EvaluationSource];
+
+
+export const EvaluationSource = {
+  monthly: 'monthly',
+  legacy: 'legacy',
+} as const;
+
+export type Evaluation = EvaluationInput & ({
+  /** @nullable */
+  id: number | null;
+  month: string;
+  source: EvaluationSource;
   updatedAt: string;
   score: number;
-};
+});
 
 export interface Report {
   today: string;
+  currentMonth: string;
+  month: string;
   employees: Employee[];
   evaluations: Evaluation[];
 }
@@ -295,8 +312,17 @@ export const GetStatisticsRange = {
 export type GetReportParams = {
 month?: string;
 date?: string;
+includeArchived?: GetReportIncludeArchived;
 shift?: GetReportShift;
 };
+
+export type GetReportIncludeArchived = typeof GetReportIncludeArchived[keyof typeof GetReportIncludeArchived];
+
+
+export const GetReportIncludeArchived = {
+  true: 'true',
+  false: 'false',
+} as const;
 
 export type GetReportShift = typeof GetReportShift[keyof typeof GetReportShift];
 

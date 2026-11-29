@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearch } from 'wouter';
 import { useGetReport, getGetReportQueryKey, useListEmployees, getListEmployeesQueryKey } from '@workspace/api-client-react';
 import { Archive, Info, LineChart } from 'lucide-react';
@@ -30,19 +30,26 @@ function Stat({ label, value, sub, id }: { label: string; value: string; sub?: s
 export default function ReportPage() {
   const search_ = useSearch();
   const qMonth = new URLSearchParams(search_).get('month');
-  const [month, setMonth] = useState(() => (isMonth(qMonth) ? qMonth : riyadhToday().slice(0, 7)));
-  useEffect(() => { if (isMonth(qMonth)) setMonth(qMonth); }, [qMonth]);
+  const [month, setMonthRaw] = useState(() => (isMonth(qMonth) ? qMonth : riyadhToday().slice(0, 7)));
+  const entryDirty = useRef(false);
+  const setMonth = (m: string) => {
+    if (m === month) return;
+    if (entryDirty.current && !confirm('You have unsaved evaluation changes. Discard them and switch month?')) return;
+    setMonthRaw(m);
+  };
+  useEffect(() => { if (isMonth(qMonth)) setMonthRaw(qMonth); }, [qMonth]);
   const [shift, setShift] = useState<ShiftFilter>('all');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<number | null>(null);
   const perms = usePermissions();
   const canWrite = perms.writeEvaluations;
 
-  const params = { month, shift };
+  const params = { month, shift, includeArchived: 'false' as const };
   const report = useGetReport(params, { query: { queryKey: getGetReportQueryKey(params), refetchInterval: REFETCH_MS } });
   const today = report.data?.today ?? riyadhToday();
-  const todayParams = { date: today, month: today.slice(0, 7), shift: 'all' as const };
-  const todayReport = useGetReport(todayParams, { query: { queryKey: getGetReportQueryKey(todayParams), refetchInterval: REFETCH_MS, enabled: canWrite } });
+  const currentMonth = report.data?.currentMonth ?? riyadhToday().slice(0, 7);
+  const entryParams = { month, shift: 'all' as const, includeArchived: 'false' as const };
+  const entryReport = useGetReport(entryParams, { query: { queryKey: getGetReportQueryKey(entryParams), refetchInterval: REFETCH_MS, enabled: canWrite } });
   const active = useListEmployees({ query: { queryKey: getListEmployeesQueryKey(), refetchInterval: REFETCH_MS, enabled: canWrite } });
   const activeEmployees = useMemo(() => sortEmployees(active.data ?? []), [active.data]);
 
@@ -51,7 +58,7 @@ export default function ReportPage() {
     () => buildRows((report.data?.employees ?? []).filter((e) => matchSearch(e.name, search)), evaluations),
     [report.data, evaluations, search],
   );
-  const t = totals(rows, evaluations);
+  const t = totals(rows);
   const period = `${monthLabel(month)} · ${SHIFT_FILTER_LABEL[shift]}${search ? ` · Search: ${search}` : ''}`;
 
   return (
@@ -73,7 +80,7 @@ export default function ReportPage() {
             <LineChart className="size-4" /> Previous months statistics
           </Link>
           <ExportActions
-            getCsv={() => buildCsv(rows, evaluations, { month, shift, search })}
+            getCsv={() => buildCsv(rows, { month, shift, search })}
             fileName={csvFileName(month, shift)}
             periodLabel={period}
             disabled={!report.data}
@@ -99,7 +106,7 @@ export default function ReportPage() {
             <>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 avoid-break">
                 <Stat id="score" label="Average overall performance" value={t.score == null ? '—' : `${fmt(t.score)}%`} sub="Mean of evaluated employees" />
-                <Stat id="evaluated" label="Employees evaluated" value={`${t.evaluated}/${t.employees}`} sub={`${t.entries} daily evaluations`} />
+                <Stat id="evaluated" label="Employees evaluated" value={`${t.evaluated}/${t.employees}`} sub="One evaluation per employee" />
                 <Stat id="tasks" label="Tasks / tickets" value={`${t.tasks ?? '—'} / ${t.tickets ?? '—'}`} sub="Monthly total" />
                 <Stat id="best" label="Top performer" value={t.best ? `${fmt(t.best.score)}%` : '—'} sub={t.best?.employee.name ?? 'No evaluations'} />
               </div>
@@ -111,14 +118,14 @@ export default function ReportPage() {
               ) : (
                 <>
                   <ReportChart rows={rows} />
-                  <ReportTable rows={rows} evaluations={evaluations} onPick={(id) => canWrite && activeEmployees.some((e) => e.id === id) && setSelected(id)} />
+                  <ReportTable rows={rows} onPick={canWrite ? (id) => { if (id === selected || !activeEmployees.some((e) => e.id === id)) return; if (entryDirty.current && !confirm('You have unsaved evaluation changes. Discard them and switch employee?')) return; setSelected(id); } : undefined} />
                   <div className="print-break" />
-                  <PrintReportTable rows={rows} evaluations={evaluations} />
+                  <PrintReportTable rows={rows} />
                 </>
               )}
               <div className="flex gap-2 text-[11.5px] text-muted-foreground rounded-md bg-card border px-3 py-2 avoid-break">
                 <Info className="size-4 shrink-0 mt-0.5 text-primary" />
-                <p>{SCORE_FORMULA}. In the table, tasks and tickets are monthly totals, each criterion is the average across evaluated days, and overall performance is the mean daily score. A dash (—) means not evaluated, not zero. The total row sums counts and averages evaluated employees.</p>
+                <p>{SCORE_FORMULA}. Each employee has one evaluation per month; earlier records are shown as monthly totals for tasks and tickets and averages for each criterion. A dash (—) means not evaluated, not zero. The total row sums counts and averages evaluated employees.</p>
               </div>
               <Link href={`/history?month=${month}`} className="no-print inline-flex items-center gap-1.5 text-[12.5px] text-primary underline-offset-2 hover:underline" data-testid="link-month-archive">
                 <Archive className="size-3.5" /> View the read-only archive for {monthLabel(month)}
@@ -128,10 +135,13 @@ export default function ReportPage() {
         </div>
         {canWrite && <EvaluationEntry
           employees={activeEmployees}
-          today={today}
-          todayEvaluations={todayReport.data?.evaluations ?? []}
+          month={month}
+          currentMonth={currentMonth}
+          evaluations={entryReport.data?.month === month ? entryReport.data.evaluations : []}
+          loading={active.isLoading || entryReport.isLoading || entryReport.data?.month !== month}
           selectedId={selected}
           onSelect={setSelected}
+          onDirtyChange={(d) => { entryDirty.current = d; }}
         />}
       </div>
     </div>

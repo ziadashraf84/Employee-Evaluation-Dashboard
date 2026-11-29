@@ -1334,11 +1334,11 @@ export const getSaveEvaluationUrl = () => {
 
 
 
-  return `/api/evaluations`
+  return `/api/monthly-evaluations`
 }
 
 /**
- * Upsert today's evaluation using server date in Asia/Riyadh. Date cannot be supplied.
+ * Upsert the single employee evaluation for the current Riyadh month. Legacy daily data is preserved and replaced in the monthly view, never added twice. The month is server-owned.
  */
 export const saveEvaluation = async (evaluationInput: EvaluationInput, options?: Parameters<typeof customFetch>[1]): Promise<Evaluation> => {
 
@@ -1419,7 +1419,7 @@ export const getUpdateEvaluationUrl = (id: number,) => {
 
 
 
-  return `/api/evaluations/${id}`
+  return `/api/monthly-evaluations/${id}`
 }
 
 export const updateEvaluation = async (id: number,
@@ -1502,7 +1502,7 @@ export const getDeleteEvaluationUrl = (id: number,) => {
 
 
 
-  return `/api/evaluations/${id}`
+  return `/api/monthly-evaluations/${id}`
 }
 
 export const deleteEvaluation = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
@@ -1565,6 +1565,228 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getDeleteEvaluationMutationOptions(options), queryClient);
     }
 
+export const getRetiredDailyEvaluationUrl = () => {
+
+
+
+
+  return `/api/evaluations`
+}
+
+/**
+ * @deprecated
+ */
+export const retiredDailyEvaluation = async ( options?: Parameters<typeof customFetch>[1]): Promise<unknown> => {
+
+  return customFetch<unknown>(getRetiredDailyEvaluationUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRetiredDailyEvaluationMutationKey = () => ['retiredDailyEvaluation'] as const;
+
+export const getRetiredDailyEvaluationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retiredDailyEvaluation>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof retiredDailyEvaluation>>, TError,void, TContext> => {
+
+const mutationKey = getRetiredDailyEvaluationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retiredDailyEvaluation>>, void> = () => {
+
+
+          return  retiredDailyEvaluation(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RetiredDailyEvaluationMutationResult = NonNullable<Awaited<ReturnType<typeof retiredDailyEvaluation>>>
+
+    export type RetiredDailyEvaluationMutationError = ErrorType<void>
+
+
+    /**
+ * @deprecated
+ */
+export const useRetiredDailyEvaluation = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retiredDailyEvaluation>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof retiredDailyEvaluation>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRetiredDailyEvaluationMutationOptions(options), queryClient);
+    }
+
+export const getRetiredDailyEvaluationUpdateUrl = (id: number,) => {
+
+
+
+
+  return `/api/evaluations/${id}`
+}
+
+/**
+ * @deprecated
+ */
+export const retiredDailyEvaluationUpdate = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<unknown> => {
+
+  return customFetch<unknown>(getRetiredDailyEvaluationUpdateUrl(id),
+  {
+    ...options,
+    method: 'PUT'
+
+
+  }
+);}
+
+
+
+
+
+export const getRetiredDailyEvaluationUpdateMutationKey = () => ['retiredDailyEvaluationUpdate'] as const;
+
+export const getRetiredDailyEvaluationUpdateMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retiredDailyEvaluationUpdate>>, TError,RetiredDailyEvaluationUpdateMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof retiredDailyEvaluationUpdate>>, TError,RetiredDailyEvaluationUpdateMutationVariables, TContext> => {
+
+const mutationKey = getRetiredDailyEvaluationUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retiredDailyEvaluationUpdate>>, RetiredDailyEvaluationUpdateMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  retiredDailyEvaluationUpdate(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RetiredDailyEvaluationUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof retiredDailyEvaluationUpdate>>>
+
+    export type RetiredDailyEvaluationUpdateMutationError = ErrorType<void>
+    export type RetiredDailyEvaluationUpdateMutationVariables = {id: number}
+
+    /**
+ * @deprecated
+ */
+export const useRetiredDailyEvaluationUpdate = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retiredDailyEvaluationUpdate>>, TError,RetiredDailyEvaluationUpdateMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof retiredDailyEvaluationUpdate>>,
+        TError,
+        RetiredDailyEvaluationUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRetiredDailyEvaluationUpdateMutationOptions(options), queryClient);
+    }
+
+export const getRetiredDailyEvaluationDeleteUrl = (id: number,) => {
+
+
+
+
+  return `/api/evaluations/${id}`
+}
+
+/**
+ * @deprecated
+ */
+export const retiredDailyEvaluationDelete = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<unknown> => {
+
+  return customFetch<unknown>(getRetiredDailyEvaluationDeleteUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRetiredDailyEvaluationDeleteMutationKey = () => ['retiredDailyEvaluationDelete'] as const;
+
+export const getRetiredDailyEvaluationDeleteMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retiredDailyEvaluationDelete>>, TError,RetiredDailyEvaluationDeleteMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof retiredDailyEvaluationDelete>>, TError,RetiredDailyEvaluationDeleteMutationVariables, TContext> => {
+
+const mutationKey = getRetiredDailyEvaluationDeleteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retiredDailyEvaluationDelete>>, RetiredDailyEvaluationDeleteMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  retiredDailyEvaluationDelete(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RetiredDailyEvaluationDeleteMutationResult = NonNullable<Awaited<ReturnType<typeof retiredDailyEvaluationDelete>>>
+
+    export type RetiredDailyEvaluationDeleteMutationError = ErrorType<void>
+    export type RetiredDailyEvaluationDeleteMutationVariables = {id: number}
+
+    /**
+ * @deprecated
+ */
+export const useRetiredDailyEvaluationDelete = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retiredDailyEvaluationDelete>>, TError,RetiredDailyEvaluationDeleteMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof retiredDailyEvaluationDelete>>,
+        TError,
+        RetiredDailyEvaluationDeleteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRetiredDailyEvaluationDeleteMutationOptions(options), queryClient);
+    }
+
 export const getGetReportUrl = (params?: GetReportParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -1581,7 +1803,7 @@ export const getGetReportUrl = (params?: GetReportParams,) => {
 }
 
 /**
- * Returns details for the supplied month and/or exact date. If neither is supplied, defaults to the current calendar month in Asia/Riyadh; never implicitly returns all history.
+ * One evaluation per employee for a selected month. Existing daily records are grouped as count totals and criterion averages unless a monthly replacement exists. Defaults to the current Riyadh month. Current reports show active employees; historical months and archive mode preserve evaluated archived employees.
  */
 export const getReport = async (params?: GetReportParams, options?: Parameters<typeof customFetch>[1]): Promise<Report> => {
 

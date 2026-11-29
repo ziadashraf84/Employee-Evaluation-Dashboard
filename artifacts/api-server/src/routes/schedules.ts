@@ -7,6 +7,8 @@ import {
 } from "@workspace/api-zod";
 import { requirePermission } from "../middlewares/access";
 import { scheduleMonthDays, scheduleValidationError } from "../lib/schedule-validation";
+import { reconcileScheduleRoster } from "../lib/schedule-roster";
+import { riyadhDate } from "../lib/monthly-performance";
 
 const router: IRouter = Router();
 const defaultShifts = [
@@ -24,10 +26,16 @@ router.get("/schedules", async (req, res): Promise<void> => {
   const { month } = params.data;
   const [saved] = await db.select().from(monthlySchedulesTable).where(eq(monthlySchedulesTable.month, month));
   if (saved) {
-    res.json(GetMonthlyScheduleResponse.parse({
+    const schedule = GetMonthlyScheduleResponse.parse({
       month, revision: saved.revision, ...saved.configuration,
       updatedAt: saved.updatedAt.toISOString(),
-    }));
+    });
+    if (month >= riyadhDate().slice(0, 7)) {
+      const active = await db.select().from(employeesTable).where(eq(employeesTable.archived, false))
+        .orderBy(employeesTable.sortOrder, employeesTable.id);
+      schedule.employees = reconcileScheduleRoster(active, schedule.employees);
+    }
+    res.json(schedule);
     return;
   }
   const active = await db.select().from(employeesTable).where(eq(employeesTable.archived, false))
@@ -62,9 +70,12 @@ router.put("/schedules/:month", requirePermission("editEmployees"), async (req, 
     const ids = employees.map(e => e.employeeId);
     const records = ids.length ? await tx.select({ id: employeesTable.id, archived: employeesTable.archived })
       .from(employeesTable).where(inArray(employeesTable.id, ids)) : [];
-    const allowed = new Set(records.filter(e => !e.archived || previousIds.has(e.id)).map(e => e.id));
+    const liveRoster = month >= riyadhDate().slice(0, 7);
+    const allowed = new Set(records.filter(e => liveRoster || !e.archived || previousIds.has(e.id)).map(e => e.id));
     if (ids.some(id => !allowed.has(id) && !previousIds.has(id))) return { kind: "invalid" as const };
-    const configuration = { shifts, employees };
+    const active = liveRoster ? await tx.select().from(employeesTable).where(eq(employeesTable.archived, false))
+      .orderBy(employeesTable.sortOrder, employeesTable.id) : [];
+    const configuration = { shifts, employees: liveRoster ? reconcileScheduleRoster(active, employees) : employees };
     const [saved] = previous
       ? await tx.update(monthlySchedulesTable).set({
         configuration, revision: sql`${monthlySchedulesTable.revision} + 1`, updatedAt: new Date(),

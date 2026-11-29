@@ -3,7 +3,7 @@ import { trackEvent } from '@/lib/analytics';
 import {
   useCreateEmployee, useUpdateEmployee, useDeleteEmployee, useReorderEmployees,
   useSaveEvaluation, useUpdateEvaluation, useDeleteEvaluation,
-  getListEmployeesQueryKey, getGetReportQueryKey, getGetStatisticsQueryKey, getGetReportDatesQueryKey,
+  getListEmployeesQueryKey, getGetReportQueryKey, getGetStatisticsQueryKey, getGetReportDatesQueryKey, getGetMonthlyScheduleQueryKey,
 } from '@workspace/api-client-react';
 
 function useInvalidate() {
@@ -13,6 +13,7 @@ function useInvalidate() {
     qc.invalidateQueries({ queryKey: getGetReportDatesQueryKey() });
     qc.invalidateQueries({ queryKey: getListEmployeesQueryKey() });
     qc.invalidateQueries({ queryKey: getGetStatisticsQueryKey() });
+    qc.invalidateQueries({ queryKey: getGetMonthlyScheduleQueryKey() });
   };
 }
 

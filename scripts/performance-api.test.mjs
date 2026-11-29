@@ -82,15 +82,15 @@ try {
 
   const values = { employeeId: created[0], tasks: 7, tickets: 14, quality: 5, communication: 5, teamwork: 5, initiative: 5, problemSolving: 5, timeManagement: 5, compliance: 5, achievement: 5 };
   const report = await request("/report");
-  const first = await request("/evaluations", "POST", { ...values, date: "2000-01-01" });
-  assert.equal(first.date, report.today, "Date is server-owned");
+  const first = await request("/monthly-evaluations", "POST", { ...values, month: "2000-01" });
+  assert.equal(first.month, report.currentMonth, "Recording month is server-owned");
   assert.equal(first.score, 100);
-  const second = await request("/evaluations", "POST", { ...values, quality: 1 });
-  assert.equal(second.id, first.id, "Today's evaluation is upserted");
+  const second = await request("/monthly-evaluations", "POST", { ...values, quality: 1 });
+  assert.equal(second.id, first.id, "Current monthly evaluation is upserted");
   assert.equal(second.score, 90);
-  await request(`/evaluations/${first.id}`, "PUT", { ...values, tasks: 9 });
-  await request("/evaluations", "POST", { ...values, tasks: -1 }, 400);
-  await request("/evaluations", "POST", { ...values, quality: 6 }, 400);
+  await request(`/monthly-evaluations/${first.id}`, "PUT", { ...values, tasks: 9 });
+  await request("/monthly-evaluations", "POST", { ...values, tasks: -1 }, 400);
+  await request("/monthly-evaluations", "POST", { ...values, quality: 6 }, 400);
 
   const past = "2001-02-03";
   const inserted = await pool.query(
@@ -99,16 +99,15 @@ try {
     [created[0], past],
   );
   const oldId = inserted.rows[0].id;
-  await request(`/evaluations/${oldId}`, "PUT", values, 403);
-  await request(`/evaluations/${oldId}`, "DELETE", undefined, 403);
+  await request(`/evaluations/${oldId}`, "PUT", values, 410);
+  await request(`/evaluations/${oldId}`, "DELETE", undefined, 410);
   const statistics = await request("/statistics?range=all");
   const month = statistics.find(s => s.month === "2001-02");
   assert.ok(month);
   assert.equal(month.averageScore, 100);
   assert.equal(month.evaluations, 1);
   assert.ok(statistics.every(s => s.month < report.today.slice(0, 7)), "Only completed calendar months");
-  assert.ok(!(await request("/report")).evaluations.some(e => e.id === oldId), "Bare reports do not return old history");
-  assert.ok((await request("/report")).evaluations.every(e => e.date.startsWith(report.today.slice(0, 7))), "Bare reports default to the current Riyadh month");
+  assert.ok((await request("/report")).evaluations.every(e => e.month === report.currentMonth), "Bare reports default to the current Riyadh month");
   await request("/report?month=", "GET", undefined, 400);
   await request("/report?date=", "GET", undefined, 400);
   await request("/report?month=2001-13", "GET", undefined, 400);
@@ -119,16 +118,16 @@ try {
      VALUES ($1,$2,1,2,0,0,0,0,0,0,0,0,0), ($3,$4,7,14,5,5,5,5,5,5,5,5,100)`,
     [created[0], nextDay, created[1], past],
   );
-  const daily = await request(`/report?month=2001-02&date=${past}`);
-  assert.ok(daily.evaluations.every(e => e.date === past));
-  assert.ok(daily.evaluations.some(e => e.id === oldId), "Exact day details remain available");
+  const monthly = await request(`/report?month=2001-02&date=${past}`);
+  assert.ok(monthly.evaluations.every(e => e.month === "2001-02"));
+  assert.equal(monthly.evaluations.find(e => e.employeeId === created[0]).quality, 2.5, "Legacy date URLs resolve to monthly aggregates.");
   assert.deepEqual(await request("/report/dates?month=2001-02&shift=night"), [nextDay, past]);
   assert.deepEqual(await request("/report/dates?month=2001-02&shift=morning"), [past]);
   assert.deepEqual(await request("/report/dates?month=1900-01"), []);
   await request("/report/dates", "GET", undefined, 400);
   await request("/report/dates?month=invalid", "GET", undefined, 400);
   await request("/report/dates?month=2001-02&shift=invalid", "GET", undefined, 400);
-  assert.equal((await request("/report?month=2001-02")).evaluations.filter(e => created.includes(e.employeeId)).length, 3, "Full-month details remain available");
+  assert.equal((await request("/report?month=2001-02")).evaluations.filter(e => created.includes(e.employeeId)).length, 2, "Only one monthly aggregate per employee");
   assert.equal((await request("/statistics?range=all")).find(s => s.month === "2001-02").averageScore, 75, "Monthly average weights employee monthly means equally, not daily rows");
   for (const range of ["6", "12"]) {
     const start = new Date(`${report.today.slice(0, 7)}-01T00:00:00Z`);
@@ -164,11 +163,11 @@ try {
   assert.deepEqual((await request("/employees")).map(e => e.id), [...afterArchive, afterGap.id], "Append preserves gaps without changing saved order");
   await unchanged(before);
   const history = await request("/report?month=2001-02");
-  assert.ok(history.evaluations.some(e => e.id === oldId), "Employee removal preserves history");
+  assert.ok(history.evaluations.some(e => e.employeeId === created[0] && e.source === "legacy"), "Employee removal preserves history");
   assert.ok(history.employees.some(e => e.id === created[0]), "Archived employee still has a name in historical reports");
   assert.deepEqual(await request("/report/dates?month=2001-02&shift=night"), [nextDay, past], "Date metadata preserves archived employees");
   assert.equal((await request("/statistics?range=all")).find(s => s.month === "2001-02").averageScore, 75);
-  console.log("PASS: order, validation, server date, read-only history, exact-day details, date metadata, safe report default, bounded statistics, equal employee weighting, archive retention and fresh authorization.");
+  console.log("PASS: order, validation, server month, original daily write protection, monthly aggregation, date metadata, safe report default, bounded statistics, equal employee weighting, archive retention and fresh authorization.");
 } finally {
   if (created.length) await pool.query("DELETE FROM employees WHERE id = ANY($1::int[])", [created]);
   if (original.length) {

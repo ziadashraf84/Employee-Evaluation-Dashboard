@@ -203,7 +203,7 @@ export default function EmployeesPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Remove {toDelete?.name}?</AlertDialogTitle>
             <AlertDialogDescription>
-              The employee will be removed from the active list and today's entry form. All past evaluations are kept and remain visible in reports and the read-only archive.
+              The employee will be removed from the active list, the current report, the entry form and current and future schedules. All past evaluations are kept and remain visible in reports and the read-only archive.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-2">

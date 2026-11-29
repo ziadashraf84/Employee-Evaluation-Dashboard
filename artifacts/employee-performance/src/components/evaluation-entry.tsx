@@ -1,37 +1,83 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Employee, Evaluation } from '@workspace/api-client-react';
-import { CalendarCheck, Loader2, Save } from 'lucide-react';
+import { CalendarCheck, Loader2, Lock, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { usePerfMutations } from '@/hooks/use-perf';
-import { dateLabel, errMsg, shiftLabel } from '@/lib/perf';
+import { errMsg, evaluationFor, monthLabel, shiftLabel } from '@/lib/perf';
 import { CriteriaFields, draftFrom, emptyDraft, validateDraft, type EvalDraft } from './criteria-fields';
 
 type Props = {
   employees: Employee[];
-  today: string;
-  todayEvaluations: Evaluation[];
+  /** Month currently shown in the report. */
+  month: string;
+  /** Current Riyadh month; only this month is editable. */
+  currentMonth: string;
+  /** All-shift evaluations of `month`. */
+  evaluations: Evaluation[];
+  loading: boolean;
   selectedId: number | null;
   onSelect: (id: number | null) => void;
+  onDirtyChange: (dirty: boolean) => void;
 };
 
-export function EvaluationEntry({ employees, today, todayEvaluations, selectedId, onSelect }: Props) {
+const sameDraft = (a: EvalDraft, b: EvalDraft) => (Object.keys(a) as (keyof EvalDraft)[]).every((k) => a[k] === b[k]);
+
+export function EvaluationEntry({ employees, month, currentMonth, evaluations, loading, selectedId, onSelect, onDirtyChange }: Props) {
   const { saveEvaluation } = usePerfMutations();
   const { toast } = useToast();
-  const [draft, setDraft] = useState<EvalDraft>(emptyDraft);
-  const [errors, setErrors] = useState<Partial<Record<keyof EvalDraft, string>>>({});
-  const existing = todayEvaluations.find((e) => e.employeeId === selectedId) ?? null;
-  const existingKey = existing ? `${existing.id}-${existing.updatedAt}` : 'none';
+  const editable = month === currentMonth;
+  const selectedActive = selectedId != null && employees.some((e) => e.id === selectedId);
+  const existing = selectedActive ? evaluationFor(evaluations, selectedId!) : null;
+  const existingKey = existing ? `${existing.id ?? 'legacy'}-${existing.updatedAt}-${existing.score}` : 'none';
 
+  const [draft, setDraft] = useState<EvalDraft>(emptyDraft);
+  const [baseline, setBaseline] = useState<EvalDraft>(emptyDraft);
+  const [errors, setErrors] = useState<Partial<Record<keyof EvalDraft, string>>>({});
+  const scopeRef = useRef<string>('');
+  const dirty = selectedActive && editable && !sameDraft(draft, baseline);
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+
+  const onDirtyRef = useRef(onDirtyChange);
+  onDirtyRef.current = onDirtyChange;
+  useEffect(() => { onDirtyRef.current(dirty); }, [dirty]);
+
+  // Re-initialize on employee/month change; on server updates only when there is no unsaved work.
   useEffect(() => {
-    setErrors({});
-    setDraft(existing ? draftFrom(existing) : emptyDraft());
+    if (loading) return;
+    const scope = `${month}:${selectedActive ? selectedId : 'none'}`;
+    const next = existing ? draftFrom(existing) : emptyDraft();
+    if (scope !== scopeRef.current) {
+      scopeRef.current = scope;
+      setErrors({});
+      setDraft(next);
+      setBaseline(next);
+    } else if (!dirtyRef.current) {
+      setDraft(next);
+      setBaseline(next);
+    } else {
+      setBaseline(next);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId, existingKey]);
+  }, [month, selectedId, selectedActive, existingKey, loading]);
+
+  // Selected employee was removed from the active roster: clear selection.
+  useEffect(() => {
+    if (selectedId != null && !loading && employees.length >= 0 && !selectedActive) onSelect(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId, selectedActive, loading]);
+
+  const pick = (id: number) => {
+    if (id === selectedId) return;
+    if (dirty && !confirm('You have unsaved changes for this employee. Discard them and switch?')) return;
+    onSelect(id);
+  };
 
   const submit = () => {
-    if (!selectedId) {
+    if (!editable) return;
+    if (!selectedId || !selectedActive) {
       toast({ title: 'Select an employee first', variant: 'destructive' });
       return;
     }
@@ -41,10 +87,14 @@ export function EvaluationEntry({ employees, today, todayEvaluations, selectedId
       return;
     }
     setErrors({});
+    const sent = draft;
     saveEvaluation.mutate(
-      { data: { employeeId: selectedId, ...v.value } },
+      { data: { employeeId: selectedId, expectedMonth: month, ...v.value } },
       {
-        onSuccess: (ev) => toast({ title: existing ? "Today's evaluation updated" : 'Evaluation saved', description: `Date ${ev.date}, performance ${ev.score.toFixed(2)}%` }),
+        onSuccess: (ev) => {
+          if (scopeRef.current === `${month}:${selectedId}`) setBaseline(sent);
+          toast({ title: existing ? 'Monthly evaluation updated' : 'Monthly evaluation saved', description: `${monthLabel(ev.month)}, overall ${ev.score.toFixed(2)}%` });
+        },
         onError: (e) => toast({ title: 'Could not save', description: errMsg(e), variant: 'destructive' }),
       },
     );
@@ -54,18 +104,22 @@ export function EvaluationEntry({ employees, today, todayEvaluations, selectedId
     <section className="no-print rounded-lg border bg-card p-4 lg:sticky lg:top-24" data-testid="form-evaluation">
       <div className="flex items-start justify-between gap-2 mb-3">
         <div>
-          <h2 className="font-display font-semibold">Today's evaluation</h2>
-          <p className="text-[11px] text-muted-foreground">Recorded automatically with today's date. Saving again replaces this employee's entry for today.</p>
+          <h2 className="font-display font-semibold">Monthly evaluation</h2>
+          <p className="text-[11px] text-muted-foreground">
+            {editable
+              ? 'One evaluation per employee for the current month. It stays editable until the month ends; saving replaces it.'
+              : 'This month is closed or not open yet. Evaluations are read-only.'}
+          </p>
         </div>
       </div>
-      <div className="mb-3 flex items-center gap-2 rounded-md border border-dashed bg-accent/50 px-3 py-2 text-[12px]" data-testid="text-entry-date">
-        <CalendarCheck className="size-4 text-accent-foreground" />
-        <span className="text-muted-foreground">Date:</span>
-        <span className="num font-medium">{today}</span>
-        <span className="text-muted-foreground truncate">{dateLabel(today)}</span>
+      <div className="mb-3 flex items-center gap-2 rounded-md border border-dashed bg-accent/50 px-3 py-2 text-[12px]" data-testid="text-entry-month">
+        {editable ? <CalendarCheck className="size-4 text-accent-foreground" /> : <Lock className="size-4 text-accent-foreground" />}
+        <span className="text-muted-foreground">Month:</span>
+        <span className="num font-medium">{month}</span>
+        <span className="text-muted-foreground truncate">{monthLabel(month)}</span>
       </div>
       <label className="block text-[12px] font-medium mb-1">Employee</label>
-      <Select value={selectedId ? String(selectedId) : ''} onValueChange={(v) => onSelect(Number(v))}>
+      <Select value={selectedActive ? String(selectedId) : ''} onValueChange={(v) => pick(Number(v))} disabled={loading || saveEvaluation.isPending}>
         <SelectTrigger data-testid="select-employee"><SelectValue placeholder="Select an employee" /></SelectTrigger>
         <SelectContent>
           {employees.map((e) => (
@@ -73,18 +127,23 @@ export function EvaluationEntry({ employees, today, todayEvaluations, selectedId
           ))}
         </SelectContent>
       </Select>
-      {selectedId && (
+      {selectedActive && (
         <p className="mt-1.5 text-[11px]" data-testid="text-existing-status">
-          {existing ? <span className="text-primary">An evaluation exists for today. Saving updates that same record.</span> : <span className="text-muted-foreground">No evaluation for today yet.</span>}
+          {existing
+            ? <span className="text-primary">{existing.source === 'legacy' ? 'Showing totals and averages of earlier records. Saving creates the monthly evaluation.' : 'A monthly evaluation exists. Saving updates it.'}</span>
+            : <span className="text-muted-foreground">No evaluation for {monthLabel(month)} yet.</span>}
+          {dirty && <span className="block text-accent-foreground font-medium" data-testid="status-unsaved">Unsaved changes</span>}
         </p>
       )}
       <div className="mt-3">
-        <CriteriaFields draft={draft} setDraft={setDraft} errors={errors} />
+        <CriteriaFields draft={draft} setDraft={setDraft} errors={errors} disabled={!editable || !selectedActive} />
       </div>
-      <Button className="mt-3 w-full" onClick={submit} disabled={saveEvaluation.isPending || employees.length === 0} data-testid="button-save-evaluation">
-        {saveEvaluation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-        {existing ? "Update today's evaluation" : 'Save evaluation'}
-      </Button>
+      {editable && (
+        <Button className="mt-3 w-full" onClick={submit} disabled={saveEvaluation.isPending || !selectedActive || loading} data-testid="button-save-evaluation">
+          {saveEvaluation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+          {existing?.source === 'monthly' ? 'Update monthly evaluation' : 'Save monthly evaluation'}
+        </Button>
+      )}
     </section>
   );
 }

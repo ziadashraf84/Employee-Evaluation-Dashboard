@@ -6,10 +6,13 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { EvaluationInput } from './evaluationInput';
+import type { EvaluationSource } from './evaluationSource';
 
-export type Evaluation = EvaluationInput & {
-  id: number;
-  date: string;
+export type Evaluation = EvaluationInput & ({
+  /** @nullable */
+  id: number | null;
+  month: string;
+  source: EvaluationSource;
   updatedAt: string;
   score: number;
-};
+});

@@ -1,3 +1,4 @@
-- [قواعد تقييم الموظفين](employee-evaluation.md) — المستخدم يريد إدخال التقييم بالأرقام وتاريخ اليوم تلقائيًا مع ربط التقرير والرسم البياني.
+- [قواعد تقييم الموظفين](employee-evaluation.md) — التقييم شهري بالأرقام فقط؛ تجميع اليوميات القديمة، واستبعاد Tasks وTickets من النسبة، وأرشيف للقراءة فقط.
 - [Historical statistics freshness](historical-statistics.md) — bounded calendar queries were chosen over aggregate caching to avoid stale out-of-band corrections.
 - [Monthly staff scheduling](monthly-scheduling.md) — three shifts with configurable hours; weekly days off belong to each employee independently.
+- [Browser test fixtures](browser-test-fixtures.md) — detached authentication helpers may be reaped; use short-lived phases with exact fixture ownership and cleanup.

@@ -1,4 +1,4 @@
-import type { MonthlySchedule, ScheduleEmployee, ScheduleOverrideAssignment, ScheduleShift } from '@workspace/api-client-react';
+import type { Employee, MonthlySchedule, ScheduleEmployee, ScheduleOverrideAssignment, ScheduleShift } from '@workspace/api-client-react';
 import { monthLabel } from '@/lib/perf';
 
 export type ShiftKey = ScheduleShift['key'];
@@ -86,4 +86,18 @@ export function normalize(e: ScheduleEmployee): ScheduleEmployee {
   const days = new Map<number, Assignment>();
   for (const o of e.overrides) days.set(o.day, o.assignment);
   return { ...e, weeklyDaysOff: [...new Set(e.weeklyDaysOff)].sort(), overrides: [...days].map(([day, assignment]) => ({ day, assignment })).sort((a, b) => a.day - b.day) };
+}
+
+
+/** Make a schedule's roster match the active employee list: keep configured patterns, add new defaults, drop removed. */
+export function reconcileRoster(s: MonthlySchedule, active: Employee[]): MonthlySchedule {
+  const existing = new Map(s.employees.map((e) => [e.employeeId, e]));
+  const employees = active.map((e) => {
+    const old = existing.get(e.id);
+    return old
+      ? old.name === e.name ? old : { ...old, name: e.name }
+      : { employeeId: e.id, name: e.name, defaultShift: e.shift, weeklyDaysOff: [], overrides: [] };
+  });
+  if (employees.length === s.employees.length && employees.every((e, i) => e === s.employees[i])) return s;
+  return { ...s, employees };
 }
