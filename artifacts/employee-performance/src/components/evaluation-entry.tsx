@@ -12,7 +12,7 @@ type Props = {
   employees: Employee[];
   /** Month currently shown in the report. */
   month: string;
-  /** Current Riyadh month; only this month is editable. */
+  /** Current Riyadh month; this month and previous months are editable. */
   currentMonth: string;
   /** All-shift evaluations of `month`. */
   evaluations: Evaluation[];
@@ -27,7 +27,7 @@ const sameDraft = (a: EvalDraft, b: EvalDraft) => (Object.keys(a) as (keyof Eval
 export function EvaluationEntry({ employees, month, currentMonth, evaluations, loading, selectedId, onSelect, onDirtyChange }: Props) {
   const { saveEvaluation } = usePerfMutations();
   const { toast } = useToast();
-  const editable = month === currentMonth;
+  const editable = month <= currentMonth;
   const selectedActive = selectedId != null && employees.some((e) => e.id === selectedId);
   const existing = selectedActive ? evaluationFor(evaluations, selectedId!) : null;
   const existingKey = existing ? `${existing.id ?? 'legacy'}-${existing.updatedAt}-${existing.score}` : 'none';
@@ -63,7 +63,7 @@ export function EvaluationEntry({ employees, month, currentMonth, evaluations, l
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [month, selectedId, selectedActive, existingKey, loading]);
 
-  // Selected employee was removed from the active roster: clear selection.
+  // Clear selection only when the employee is unavailable in this month's roster.
   useEffect(() => {
     if (selectedId != null && !loading && employees.length >= 0 && !selectedActive) onSelect(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -89,7 +89,7 @@ export function EvaluationEntry({ employees, month, currentMonth, evaluations, l
     setErrors({});
     const sent = draft;
     saveEvaluation.mutate(
-      { data: { employeeId: selectedId, expectedMonth: month, ...v.value } },
+      { data: { employeeId: selectedId, month, expectedMonth: month, ...v.value } },
       {
         onSuccess: (ev) => {
           if (scopeRef.current === `${month}:${selectedId}`) setBaseline(sent);
@@ -107,8 +107,8 @@ export function EvaluationEntry({ employees, month, currentMonth, evaluations, l
           <h2 className="font-display font-semibold">Monthly evaluation</h2>
           <p className="text-[11px] text-muted-foreground">
             {editable
-              ? 'One evaluation per employee for the current month. It stays editable until the month ends; saving replaces it.'
-              : 'This month is closed or not open yet. Evaluations are read-only.'}
+              ? 'Edit the selected month below. Saving updates that employee’s monthly evaluation without creating a duplicate.'
+              : 'Future monthly evaluations are not open for editing.'}
           </p>
         </div>
       </div>
@@ -136,7 +136,7 @@ export function EvaluationEntry({ employees, month, currentMonth, evaluations, l
         </p>
       )}
       <div className="mt-3">
-        <CriteriaFields draft={draft} setDraft={setDraft} errors={errors} disabled={!editable || !selectedActive} />
+        <CriteriaFields draft={draft} setDraft={setDraft} errors={errors} disabled={!editable || !selectedActive || loading || saveEvaluation.isPending} />
       </div>
       {editable && (
         <Button className="mt-3 w-full" onClick={submit} disabled={saveEvaluation.isPending || !selectedActive || loading} data-testid="button-save-evaluation">

@@ -48,6 +48,9 @@ try {
   const evaluator = await request("/access/me");
   assert.equal(evaluator.permissions.writeEvaluations, true);
   assert.equal(evaluator.permissions.editEmployees, false);
+  assert.equal(evaluator.permissions.editSchedules, true);
+  assert.equal(evaluator.permissions.manageUsers, false);
+  await request("/access/users", { expected: 403 });
   await request("/employees", { method: "POST", body: {}, expected: 403 });
   await request("/employees/order", { method: "PUT", body: {}, expected: 403 });
   const input = { employeeId, tasks: 1, tickets: 2, quality: 5, communication: 5, teamwork: 5, initiative: 5, problemSolving: 5, timeManagement: 5, compliance: 5, achievement: 5 };
@@ -61,6 +64,7 @@ try {
   const viewer = await request("/access/me");
   assert.equal(viewer.permissions.exportReports, true);
   assert.equal(viewer.permissions.writeEvaluations, false);
+  assert.equal(viewer.permissions.editSchedules, false);
   for (const path of ["/report", "/employees", "/statistics"]) await request(path);
   for (const [path, method] of [["/monthly-evaluations", "POST"], [`/monthly-evaluations/${evaluation.id}`, "PUT"], [`/employees/${employeeId}`, "DELETE"]]) {
     await request(path, { method, body: input, expected: 403 });

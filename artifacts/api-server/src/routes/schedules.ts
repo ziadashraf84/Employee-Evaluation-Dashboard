@@ -49,7 +49,7 @@ router.get("/schedules", async (req, res): Promise<void> => {
   }));
 });
 
-router.put("/schedules/:month", requirePermission("editEmployees"), async (req, res): Promise<void> => {
+router.put("/schedules/:month", requirePermission("editSchedules"), async (req, res): Promise<void> => {
   res.setHeader("Cache-Control", "no-store, private");
   const params = SaveMonthlyScheduleParams.safeParse(req.params);
   const body = SaveMonthlyScheduleBody.safeParse(req.body);

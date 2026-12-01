@@ -179,7 +179,7 @@ export default function UsersPage() {
               </table>
             </div>
           )}
-          <p className="text-[11.5px] text-muted-foreground">Roles: Editor edits all business data. Evaluator records current-month evaluations. Viewer is read only. Every role can read, print and export reports. Past records are read-only for everyone.</p>
+          <p className="text-[11.5px] text-muted-foreground">Roles: Editor edits all business data. Evaluator edits monthly schedules and current or previous evaluations, without managing employees or accounts. Viewer is read only. Every approved role can read, print, share and export reports.</p>
         </div>
       <AlertDialog open={!!pending} onOpenChange={(o) => !o && !remove.isPending && setPending(null)}>
         <AlertDialogContent>

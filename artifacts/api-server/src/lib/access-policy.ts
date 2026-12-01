@@ -6,6 +6,7 @@ export function permissionsFor(role: AppRole) {
   return {
     manageUsers: role === "admin",
     editEmployees: manager,
+    editSchedules: manager || role === "evaluator",
     writeEvaluations: manager || role === "evaluator",
     deleteEvaluations: manager,
     viewReports: known,

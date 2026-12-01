@@ -82,8 +82,8 @@ try {
 
   const values = { employeeId: created[0], tasks: 7, tickets: 14, quality: 5, communication: 5, teamwork: 5, initiative: 5, problemSolving: 5, timeManagement: 5, compliance: 5, achievement: 5 };
   const report = await request("/report");
-  const first = await request("/monthly-evaluations", "POST", { ...values, month: "2000-01" });
-  assert.equal(first.month, report.currentMonth, "Recording month is server-owned");
+  const first = await request("/monthly-evaluations", "POST", values);
+  assert.equal(first.month, report.currentMonth, "Omitted month defaults to the current Riyadh month");
   assert.equal(first.score, 100);
   const second = await request("/monthly-evaluations", "POST", { ...values, quality: 1 });
   assert.equal(second.id, first.id, "Current monthly evaluation is upserted");

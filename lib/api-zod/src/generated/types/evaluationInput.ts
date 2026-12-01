@@ -9,7 +9,12 @@
 export interface EvaluationInput {
   employeeId: number;
   /**
-     * Automatically supplied by the form; reject a stale open form after month rollover. Cannot select the server-owned recording month.
+     * Selected report month; defaults to the current Riyadh month. Current and previous months may be edited; future months are rejected.
+     * @pattern ^\d{4}-(0[1-9]|1[0-2])$
+     */
+  month?: string;
+  /**
+     * Automatically supplied form scope; must match the selected recording month.
      * @pattern ^\d{4}-(0[1-9]|1[0-2])$
      */
   expectedMonth?: string;

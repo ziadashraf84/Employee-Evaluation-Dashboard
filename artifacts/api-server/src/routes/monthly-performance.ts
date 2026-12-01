@@ -18,14 +18,22 @@ router.post("/monthly-evaluations", requirePermission("writeEvaluations"), async
   if (!parsed.success) {
     res.status(400).json({ error: "Supply nonnegative integer counts and eight criteria between 0 and 5." }); return;
   }
-  const month = riyadhDate().slice(0, 7);
-  if (parsed.data.expectedMonth && parsed.data.expectedMonth !== month) {
-    res.status(409).json({ error: "The calendar month changed. Reload the report before saving this evaluation." }); return;
+  const currentMonth = riyadhDate().slice(0, 7);
+  const month = parsed.data.month ?? currentMonth;
+  if (!scheduleMonthDays(month)) {
+    res.status(400).json({ error: "Choose a valid evaluation month." }); return;
   }
-  const { expectedMonth: _expectedMonth, ...input } = parsed.data;
+  if (month > currentMonth) {
+    res.status(403).json({ error: "Future monthly evaluations are not open for editing." }); return;
+  }
+  if (parsed.data.expectedMonth && parsed.data.expectedMonth !== month) {
+    res.status(409).json({ error: "The form month does not match the selected evaluation month. Reload the report." }); return;
+  }
+  const { expectedMonth: _expectedMonth, month: _month, ...input } = parsed.data;
   const evaluation = await db.transaction(async tx => {
     const [employee] = await tx.select().from(employeesTable).where(and(
-      eq(employeesTable.id, parsed.data.employeeId), eq(employeesTable.archived, false),
+      eq(employeesTable.id, parsed.data.employeeId),
+      month < currentMonth ? undefined : eq(employeesTable.archived, false),
     )).for("update");
     if (!employee) return null;
     const values = {
@@ -37,7 +45,7 @@ router.post("/monthly-evaluations", requirePermission("writeEvaluations"), async
     }).returning();
     return saved;
   });
-  if (!evaluation) { res.status(404).json({ error: "Active employee not found." }); return; }
+  if (!evaluation) { res.status(404).json({ error: "Employee is not available for this evaluation month." }); return; }
   res.json(SaveEvaluationResponse.parse({ ...evaluation, source: "monthly" }));
 });
 
@@ -50,25 +58,29 @@ router.put("/monthly-evaluations/:id", requirePermission("writeEvaluations"), as
   ));
   if (!existing) { res.status(404).json({ error: "Monthly evaluation not found." }); return; }
   const currentMonth = riyadhDate().slice(0, 7);
-  if (body.data.expectedMonth && body.data.expectedMonth !== currentMonth) {
-    res.status(409).json({ error: "The calendar month changed. Reload the report before saving this evaluation." }); return;
+  if (body.data.month && body.data.month !== existing.month) {
+    res.status(400).json({ error: "An evaluation cannot be moved to another month." }); return;
   }
-  if (existing.month !== currentMonth) {
-    res.status(403).json({ error: "Previous and future monthly evaluations are read-only." }); return;
+  if (body.data.expectedMonth && body.data.expectedMonth !== existing.month) {
+    res.status(409).json({ error: "The form month does not match the evaluation month. Reload the report." }); return;
+  }
+  if (existing.month > currentMonth) {
+    res.status(403).json({ error: "Future monthly evaluations are not open for editing." }); return;
   }
   if (existing.employeeId !== body.data.employeeId) {
     res.status(400).json({ error: "An evaluation cannot be moved to another employee." }); return;
   }
-  const { expectedMonth: _expectedMonth, ...input } = body.data;
+  const { expectedMonth: _expectedMonth, month: _month, ...input } = body.data;
   const evaluation = await db.transaction(async tx => {
     const [employee] = await tx.select().from(employeesTable).where(and(
-      eq(employeesTable.id, existing.employeeId), eq(employeesTable.archived, false),
+      eq(employeesTable.id, existing.employeeId),
+      existing.month < currentMonth ? undefined : eq(employeesTable.archived, false),
     )).for("update");
     if (!employee) return null;
     const [saved] = await tx.update(monthlyEvaluationsTable).set({
       ...input, score: monthlyScore(body.data), updatedAt: new Date().toISOString(),
     }).where(and(
-      eq(monthlyEvaluationsTable.id, existing.id), eq(monthlyEvaluationsTable.month, currentMonth),
+      eq(monthlyEvaluationsTable.id, existing.id), eq(monthlyEvaluationsTable.month, existing.month),
       eq(monthlyEvaluationsTable.deleted, false),
     )).returning();
     return saved;
@@ -86,7 +98,7 @@ router.delete("/monthly-evaluations/:id", requirePermission("deleteEvaluations")
   if (!existing) { res.status(404).json({ error: "Monthly evaluation not found." }); return; }
   const currentMonth = riyadhDate().slice(0, 7);
   if (existing.month !== currentMonth) {
-    res.status(403).json({ error: "Previous and future monthly evaluations are read-only." }); return;
+    res.status(403).json({ error: "Only current-month evaluations may be deleted." }); return;
   }
   const removed = await db.transaction(async tx => {
     const [employee] = await tx.select().from(employeesTable).where(and(

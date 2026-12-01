@@ -29,7 +29,7 @@ const sig = (s: MonthlySchedule | undefined) => (s ? JSON.stringify({ sh: s.shif
 
 export default function SchedulePage() {
   const perms = usePermissions();
-  const canEdit = perms.editEmployees;
+  const canEdit = perms.editSchedules;
   const { toast } = useToast();
   const qc = useQueryClient();
   const [month, setMonth] = useState(() => riyadhToday().slice(0, 7));

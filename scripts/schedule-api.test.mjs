@@ -67,7 +67,7 @@ try {
   for (const role of ["viewer", "evaluator", "editor"]) {
     await pool.query("UPDATE access_users SET role=$1 WHERE clerk_user_id=$2", [role, auth.userId]);
     schedule = await request(`/schedules?month=${month}`);
-    const canEdit = role === "editor";
+    const canEdit = role === "editor" || role === "evaluator";
     await request(url, "PUT", input(schedule), canEdit ? 200 : 403);
   }
   schedule = await request(`/schedules?month=${month}`);

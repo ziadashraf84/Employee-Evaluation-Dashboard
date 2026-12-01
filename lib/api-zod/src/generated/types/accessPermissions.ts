@@ -9,6 +9,7 @@
 export interface AccessPermissions {
   manageUsers: boolean;
   editEmployees: boolean;
+  editSchedules: boolean;
   writeEvaluations: boolean;
   deleteEvaluations: boolean;
   viewReports: boolean;
