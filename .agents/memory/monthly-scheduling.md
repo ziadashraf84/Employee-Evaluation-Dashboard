@@ -14,3 +14,9 @@ Adding/removing employees in Employees must automatically update Performance rep
 **Why:** The user explicitly requested synchronized lists after adding or removing an employee; historical records remain available for reference and printing.
 
 **How to apply:** Reconcile membership without discarding unsaved working hours, weekly days off or individual day overrides. Do not require a separate manual action to add new staff to a live roster.
+
+The monthly schedule must include editable official holidays: Eid al-Fitr, Eid al-Adha, National Day, and Founding Day.
+
+**Why:** The user explicitly requested these four holidays with the ability to edit them.
+
+**How to apply:** Make holiday dates editable rather than assuming annual Eid dates are fixed. Do not infer that every holiday automatically replaces staff shifts with days off; clarify the intended scheduling effect.
