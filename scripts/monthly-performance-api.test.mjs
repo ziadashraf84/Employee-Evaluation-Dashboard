@@ -76,7 +76,7 @@ try {
   assert.equal(aggregate.score, 60);
   let saved = await request("/monthly-evaluations", "POST", {
     ...fields(4), employeeId: a.id, tasks: 777, tickets: 888, expectedMonth: currentMonth,
-    date: "2000-01-01", month: "2000-01",
+    date: "2000-01-01",
   });
   assert.equal(saved.month, currentMonth, "Recording month is server-owned.");
   assert.equal(saved.score, 80);
@@ -100,11 +100,30 @@ try {
   const old = await pool.query(`INSERT INTO monthly_evaluations
     (employee_id,month,tasks,tickets,quality,communication,teamwork,initiative,problem_solving,time_management,compliance,achievement,score)
     VALUES($1,$2,40,40,3,3,3,3,3,3,3,3,60) RETURNING id`, [a.id, pastMonth]);
-  await request(`/monthly-evaluations/${old.rows[0].id}`, "PUT", { ...fields(4), employeeId: a.id }, 403);
+  const corrected = await request(`/monthly-evaluations/${old.rows[0].id}`, "PUT", { ...fields(4), employeeId: a.id, month: pastMonth });
+  assert.equal(corrected.month, pastMonth);
+  assert.equal(corrected.score, 80, "Past month is editable without changing its month.");
+  await request(`/monthly-evaluations/${old.rows[0].id}`, "PUT", { ...fields(4), employeeId: a.id, month: currentMonth }, 400);
   await request(`/monthly-evaluations/${old.rows[0].id}`, "DELETE", undefined, 403);
+  await request("/monthly-evaluations", "POST", { ...fields(4), employeeId: a.id, month: futureMonth }, 403);
   await pool.query("UPDATE access_users SET role='viewer' WHERE clerk_user_id=$1", [auth.userId]);
   await request("/monthly-evaluations", "POST", { ...fields(4), employeeId: a.id }, 403);
+  await request("/monthly-evaluations", "POST", { ...fields(4), employeeId: a.id, month: pastMonth }, 403);
+  await request(`/schedules/${pastMonth}`, "PUT", payload(await request(`/schedules?month=${pastMonth}`)), 403);
   await pool.query("UPDATE access_users SET role='evaluator' WHERE clerk_user_id=$1", [auth.userId]);
+  const pastUpdate = await request("/monthly-evaluations", "POST", { ...fields(3), employeeId: b.id, month: pastMonth, expectedMonth: pastMonth });
+  const samePast = await request("/monthly-evaluations", "POST", { ...fields(2), employeeId: b.id, month: pastMonth, expectedMonth: pastMonth });
+  assert.equal(samePast.id, pastUpdate.id, "Evaluator edits one past monthly record, including legacy replacement.");
+  const pastReport = await request(`/report?month=${pastMonth}&includeArchived=true`);
+  assert.equal(pastReport.evaluations.find(e => e.employeeId === b.id).score, 40);
+  assert.equal((await request("/statistics?range=all")).find(e => e.month === pastMonth).averageScore, 60, "Statistics use corrected past-month scores immediately.");
+  const priorSchedule = await request(`/schedules?month=${pastMonth}`);
+  priorSchedule.shifts[0].startTime = "09:00";
+  const evaluatorSchedule = await request(`/schedules/${pastMonth}`, "PUT", payload(priorSchedule));
+  assert.equal(evaluatorSchedule.shifts[0].startTime, "09:00", "Evaluator can edit the monthly shift schedule.");
+  await request("/employees", "POST", { name: "Forbidden", shift: "morning" }, 403);
+  await request(`/employees/${a.id}`, "DELETE", undefined, 403);
+  await request("/access/users", "GET", undefined, 403);
   await request(`/monthly-evaluations/${saved.id}`, "PUT", { ...fields(4), employeeId: a.id });
   await request(`/monthly-evaluations/${saved.id}`, "DELETE", undefined, 403);
   await pool.query("UPDATE access_users SET role='admin' WHERE clerk_user_id=$1", [auth.userId]);
@@ -116,6 +135,11 @@ try {
   assert.ok((await request("/report?includeArchived=true")).evaluations.some(e => e.employeeId === a.id), "Monthly archive preserves removed employee.");
   assert.ok(!(await request(`/schedules?month=${futureMonth}`)).employees.some(e => e.employeeId === a.id), "Removal syncs saved live schedule.");
   assert.ok((await request(`/schedules?month=${pastMonth}`)).employees.some(e => e.employeeId === a.id), "Historical schedule preserves employee.");
+  const archivedCorrection = await request("/monthly-evaluations", "POST", {
+    ...fields(5), employeeId: a.id, month: pastMonth, expectedMonth: pastMonth,
+  });
+  assert.equal(archivedCorrection.score, 100, "Past evaluations of archived employees remain editable.");
+  assert.ok((await request(`/report?month=${pastMonth}`)).employees.some(e => e.id === a.id));
   const normalized = await request(`/schedules/${futureMonth}`, "PUT", payload(synced));
   assert.ok(!normalized.employees.some(e => e.employeeId === a.id), "Stale schedule save cannot reintroduce removed employee.");
   const rawAfter = await pool.query("SELECT id,xmin::text AS version FROM evaluations WHERE employee_id=ANY($1) ORDER BY id", [employeeIds]);

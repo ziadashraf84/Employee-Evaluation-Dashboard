@@ -4,7 +4,7 @@ import type { AccessPermissions, AccessUser } from '@workspace/api-client-react'
 export type AccessValue = { user: AccessUser; permissions: AccessPermissions };
 
 const NONE: AccessPermissions = {
-  manageUsers: false, editEmployees: false, writeEvaluations: false,
+  manageUsers: false, editEmployees: false, editSchedules: false, writeEvaluations: false,
   deleteEvaluations: false, viewReports: false, exportReports: false,
 };
 
@@ -27,8 +27,8 @@ export const ROLE_LABEL: Record<AccessUser['role'], string> = {
 };
 
 export const ROLE_DESCRIPTION: Record<'editor' | 'evaluator' | 'viewer', string> = {
-  editor: 'Edit business data: employees, order, monthly schedules and today\'s evaluations.',
-  evaluator: 'Record today\'s evaluations only.',
+  editor: 'Edit business data: employees, order, monthly schedules and current or previous monthly evaluations.',
+  evaluator: 'Edit monthly schedules and current or previous monthly evaluations. No employee or account management.',
   viewer: 'Read only. Reports, schedules, archive, statistics and exports.',
 };
 

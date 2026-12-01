@@ -1338,7 +1338,7 @@ export const getSaveEvaluationUrl = () => {
 }
 
 /**
- * Upsert the single employee evaluation for the current Riyadh month. Legacy daily data is preserved and replaced in the monthly view, never added twice. The month is server-owned.
+ * Upsert one employee evaluation in the selected current or previous month; omitted month defaults to the current Riyadh month. Future months are not writable. Legacy daily originals remain unchanged and their aggregate is replaced, never added twice.
  */
 export const saveEvaluation = async (evaluationInput: EvaluationInput, options?: Parameters<typeof customFetch>[1]): Promise<Evaluation> => {
 

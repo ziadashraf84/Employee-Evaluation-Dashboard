@@ -58,8 +58,8 @@ export function LandingPage() {
         <div className="rise rounded-xl border bg-card p-5 space-y-3" style={{ animationDelay: '120ms' }}>
           {[
             { icon: BarChart3, t: 'Monthly reports', d: 'Scores, tasks and tickets per employee, ready to print or export.' },
-            { icon: Archive, t: 'Read-only archive', d: 'Past months are locked. Nobody rewrites history, including admins.' },
-            { icon: Users, t: 'Roles that fit the floor', d: 'Editors manage the roster, evaluators record the current month, viewers read.' },
+            { icon: Archive, t: 'Monthly archive', d: 'View and print saved records. Authorized users can update current and previous evaluations.' },
+            { icon: Users, t: 'Roles that fit the floor', d: 'Editors manage employees, evaluators edit schedules and evaluations, viewers read.' },
             { icon: ShieldCheck, t: 'Administrator approval', d: 'Verify your email first. Only administrators can activate accounts and assign roles.' },
           ].map((f) => (
             <div key={f.t} className="flex gap-3 rounded-lg border bg-background/60 p-3">

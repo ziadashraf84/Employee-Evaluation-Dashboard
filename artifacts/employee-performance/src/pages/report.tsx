@@ -52,6 +52,10 @@ export default function ReportPage() {
   const entryReport = useGetReport(entryParams, { query: { queryKey: getGetReportQueryKey(entryParams), refetchInterval: REFETCH_MS, enabled: canWrite } });
   const active = useListEmployees({ query: { queryKey: getListEmployeesQueryKey(), refetchInterval: REFETCH_MS, enabled: canWrite } });
   const activeEmployees = useMemo(() => sortEmployees(active.data ?? []), [active.data]);
+  const entryEmployees = useMemo(
+    () => month < currentMonth ? sortEmployees(entryReport.data?.employees ?? []) : activeEmployees,
+    [month, currentMonth, entryReport.data, activeEmployees],
+  );
 
   const evaluations = useMemo(() => report.data?.evaluations ?? [], [report.data]);
   const rows = useMemo(
@@ -118,7 +122,7 @@ export default function ReportPage() {
               ) : (
                 <>
                   <ReportChart rows={rows} />
-                  <ReportTable rows={rows} onPick={canWrite ? (id) => { if (id === selected || !activeEmployees.some((e) => e.id === id)) return; if (entryDirty.current && !confirm('You have unsaved evaluation changes. Discard them and switch employee?')) return; setSelected(id); } : undefined} />
+                  <ReportTable rows={rows} onPick={canWrite ? (id) => { if (id === selected || !entryEmployees.some((e) => e.id === id)) return; if (entryDirty.current && !confirm('You have unsaved evaluation changes. Discard them and switch employee?')) return; setSelected(id); } : undefined} />
                   <div className="print-break" />
                   <PrintReportTable rows={rows} />
                 </>
@@ -134,7 +138,7 @@ export default function ReportPage() {
           )}
         </div>
         {canWrite && <EvaluationEntry
-          employees={activeEmployees}
+          employees={entryEmployees}
           month={month}
           currentMonth={currentMonth}
           evaluations={entryReport.data?.month === month ? entryReport.data.evaluations : []}

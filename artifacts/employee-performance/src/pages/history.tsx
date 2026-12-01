@@ -1,20 +1,22 @@
 import { requestPrint } from '@/lib/analytics';
 import { useEffect, useMemo, useState } from 'react';
-import { useSearch } from 'wouter';
+import { Link, useSearch } from 'wouter';
 import { useGetReport, getGetReportQueryKey } from '@workspace/api-client-react';
-import { Lock, Printer } from 'lucide-react';
+import { Lock, Pencil, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FiltersBar } from '@/components/filters-bar';
 import { ShiftBadge } from '@/components/shift-badge';
 import { ErrorPanel, TableSkeleton } from '@/components/states';
 import { PrintEvaluationsTable } from '@/components/print-tables';
 import { REFETCH_MS } from '@/hooks/use-perf';
+import { usePermissions } from '@/hooks/use-access';
 import {
   byOrder, CRITERIA, dateTimeLabel, evaluationKey, fmt, isMonth, matchSearch, monthLabel, riyadhToday,
   SHIFT_FILTER_LABEL, type ShiftFilter,
 } from '@/lib/perf';
 
 export default function HistoryPage() {
+  const permissions = usePermissions();
   const qs = new URLSearchParams(useSearch());
   const qMonth = qs.get('month');
   const [month, setMonth] = useState(() => (isMonth(qMonth) ? qMonth : riyadhToday().slice(0, 7)));
@@ -41,12 +43,19 @@ export default function HistoryPage() {
               <Lock className="size-3" /> Read-only
             </span>
           </div>
-          <p className="text-sm text-muted-foreground no-print">Monthly evaluations are kept permanently for viewing and printing, including archived employees. The current month can be edited from the monthly report.</p>
+          <p className="text-sm text-muted-foreground no-print">View and print saved monthly evaluations, including archived employees. Authorized users can edit current and previous months from the monthly report.</p>
           <p className="text-sm text-muted-foreground" data-testid="text-archive-scope">{scope}</p>
         </div>
+        <div className="no-print flex flex-wrap gap-2">
+        {permissions.writeEvaluations && month <= (report.data?.currentMonth ?? riyadhToday().slice(0, 7)) && (
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/report?month=${month}`} data-testid="button-edit-archive-month"><Pencil className="size-4" /> Edit evaluations</Link>
+          </Button>
+        )}
         <Button variant="outline" size="sm" className="no-print" onClick={() => requestPrint('archive')} disabled={!report.data || evs.length === 0} data-testid="button-print-archive">
           <Printer className="size-4" /> Print selection
         </Button>
+        </div>
       </div>
       <FiltersBar month={month} onMonth={setMonth} shift={shift} onShift={setShift} search={search} onSearch={setSearch} />
       <div className="print-only text-[9px]">Printed: {riyadhToday()} · Read-only archive</div>
@@ -58,7 +67,7 @@ export default function HistoryPage() {
       ) : evs.length === 0 ? (
         <div className="rounded-lg border border-dashed bg-card p-10 text-center" data-testid="status-empty">
           <div className="font-display font-semibold">No evaluations in this month</div>
-          <p className="text-sm text-muted-foreground mt-1">Record the current month's evaluations from the report page, or pick another month.</p>
+          <p className="text-sm text-muted-foreground mt-1">Choose another month, or open the monthly report to record evaluations if you have permission.</p>
         </div>
       ) : (
         <section className="rounded-lg border bg-card rise print-flat" data-testid={`group-month-${month}`}>
