@@ -1,5 +1,6 @@
 import type { Employee, MonthlySchedule, ScheduleEmployee, ScheduleOverrideAssignment, ScheduleShift } from '@workspace/api-client-react';
 import { monthLabel } from '@/lib/perf';
+import { dayMarker, holidayCsvLines, holidaysOnDay, monthHolidays } from '@/lib/holidays';
 
 export type ShiftKey = ScheduleShift['key'];
 export type Assignment = ScheduleOverrideAssignment;
@@ -61,12 +62,15 @@ const cell = (v: string | number) => {
 
 export function buildScheduleCsv(s: MonthlySchedule) {
   const days = monthDays(s.month);
+  const hol = monthHolidays(s);
   const lines: (string | number)[][] = [
     [`Monthly staff schedule - Ashraf Mansour`],
     ['Month', `${s.month} (${monthLabel(s.month)})`],
     ...SHIFT_KEYS.map((k) => { const sh = shiftOf(s, k); return [`${ASSIGN_META[k].label} (${ASSIGN_META[k].code})`, hoursLabel(sh), `${shiftDuration(sh)} h`]; }),
     ['Legend', ...Object.values(ASSIGN_META).map((m) => `${m.code} = ${m.label}`)],
+    ...holidayCsvLines(s),
     [],
+    ['', '', '', '', 'Holiday marker', ...days.map((d) => dayMarker(holidaysOnDay(hol, s.month, d.day)))],
     ['Shift group', 'Employee', 'Job position', 'Hours', 'Weekly days off', ...days.map((d) => `${d.day} ${WEEKDAYS[d.dow]}`)],
   ];
   for (const k of SHIFT_KEYS) {

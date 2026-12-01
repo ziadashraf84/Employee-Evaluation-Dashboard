@@ -36,14 +36,23 @@ try {
     }
     for (let year = 1970; year < 1990; year++) {
       const month = `${year}-06`;
-      const found = await pool.query(`SELECT EXISTS(SELECT 1 FROM monthly_report_months WHERE month=$1)
-        OR EXISTS(SELECT 1 FROM monthly_schedules WHERE month=$1)
-        OR EXISTS(SELECT 1 FROM monthly_evaluations WHERE month=$1)
-        OR EXISTS(SELECT 1 FROM evaluations WHERE date>=($1||'-01')::date AND date<(($1||'-01')::date+interval '1 month')) AS used`, [month]);
+      const found = await pool.query(`SELECT EXISTS(SELECT 1 FROM monthly_report_months WHERE month LIKE $1)
+        OR EXISTS(SELECT 1 FROM monthly_schedules WHERE month LIKE $1)
+        OR EXISTS(SELECT 1 FROM monthly_evaluations WHERE month LIKE $1)
+        OR EXISTS(SELECT 1 FROM schedule_holiday_years WHERE year=$2)
+        OR EXISTS(SELECT 1 FROM evaluations WHERE date>=make_date($2,1,1) AND date<make_date($2+1,1,1)) AS used`, [`${year}-%`, year]);
       if (!found.rows[0].used) { manifest.month = month; break; }
     }
     if (!manifest.month) throw new Error("No unused historical fixture month.");
     manifest.currentMonth = (await api("/report")).currentMonth;
+    await save(manifest);
+    const initialCalendar = await api(`/schedules?month=${manifest.month}`);
+    const calendarClaim = await pool.query(
+      "INSERT INTO schedule_holiday_years(year,revision,holidays) VALUES($1,1,$2::jsonb) ON CONFLICT DO NOTHING RETURNING year",
+      [Number(manifest.month.slice(0, 4)), JSON.stringify(initialCalendar.holidays)],
+    );
+    if (!calendarClaim.rowCount) throw new Error("Fixture year was claimed concurrently.");
+    manifest.holidayYear = calendarClaim.rows[0].year;
     await save(manifest);
     const records = [];
     for (const [suffix, jobPosition] of [["Staff", "NOC L1"], ["Supervisor", "Supervisor"], ["Lead", "Operation Lead"]]) {
@@ -94,6 +103,7 @@ try {
         await pool.query("DELETE FROM monthly_report_months WHERE month=$1", [manifest.month]);
         await pool.query("DELETE FROM monthly_schedules WHERE month=$1", [manifest.month]);
       }
+      if (manifest.holidayYear) await pool.query("DELETE FROM schedule_holiday_years WHERE year=$1", [manifest.holidayYear]);
       await rm(manifestPath); await rm(ticketPath, { force: true });
       console.log("Removed only this browser fixture's exact identities, employees and historical month.");
     } else throw new Error("Use prepare, ticket, viewer, register <id>, or cleanup.");

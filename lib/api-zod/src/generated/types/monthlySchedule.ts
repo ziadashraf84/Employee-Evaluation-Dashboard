@@ -6,9 +6,14 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { MonthlyScheduleInput } from './monthlyScheduleInput';
+import type { ScheduleHoliday } from './scheduleHoliday';
 
 export type MonthlySchedule = MonthlyScheduleInput & ({
   month: string;
   /** @nullable */
   updatedAt: string | null;
+  holidayRevision: number;
+  holidays: ScheduleHoliday[];
+  /** Read-only enabled ranges continuing into this month from the previous year's calendar. */
+  carryInHolidays: ScheduleHoliday[];
 });

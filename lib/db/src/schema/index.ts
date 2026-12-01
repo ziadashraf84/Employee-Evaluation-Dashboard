@@ -24,3 +24,4 @@ export * from "./monthly-schedules";
 export * from "./monthly-evaluations";
 export * from "./monthly-report-months";
 export * from "./monthly-report-rosters";
+export * from "./schedule-holiday-years";

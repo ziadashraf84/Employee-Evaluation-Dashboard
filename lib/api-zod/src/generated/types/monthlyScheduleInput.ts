@@ -6,11 +6,23 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ScheduleEmployee } from './scheduleEmployee';
+import type { ScheduleHoliday } from './scheduleHoliday';
 import type { ScheduleShift } from './scheduleShift';
 
 export interface MonthlyScheduleInput {
   /** @minimum 0 */
   revision: number;
+  /**
+     * Annual holiday calendar revision; required when holidays are supplied.
+     * @minimum 0
+     */
+  holidayRevision?: number;
+  /**
+     * Full calendar for the selected Gregorian year. Omitting this preserves existing holidays for older clients. Markers never change assignments.
+     * @minItems 4
+     * @maxItems 6
+     */
+  holidays?: ScheduleHoliday[];
   /**
      * @minItems 3
      * @maxItems 3

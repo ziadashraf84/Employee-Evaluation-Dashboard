@@ -17,6 +17,19 @@ export const GetMonthlyScheduleQueryParams = zod.object({
 
 export const getMonthlyScheduleResponseOneRevisionMin = 0;
 
+export const getMonthlyScheduleResponseOneHolidayRevisionMin = 0;
+
+export const getMonthlyScheduleResponseOneHolidaysItemIdMax = 80;
+
+
+export const getMonthlyScheduleResponseOneHolidaysItemIdRegExp = new RegExp('^[a-z0-9-]+$');
+export const getMonthlyScheduleResponseOneHolidaysItemNameMax = 120;
+
+export const getMonthlyScheduleResponseOneHolidaysItemStartDateRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-\\d{2}$');
+export const getMonthlyScheduleResponseOneHolidaysItemEndDateRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-\\d{2}$');
+export const getMonthlyScheduleResponseOneHolidaysMin = 4;
+export const getMonthlyScheduleResponseOneHolidaysMax = 6;
+
 export const getMonthlyScheduleResponseOneShiftsItemStartTimeRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
 export const getMonthlyScheduleResponseOneShiftsItemEndTimeRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
 export const getMonthlyScheduleResponseOneShiftsMin = 3;
@@ -38,10 +51,36 @@ export const getMonthlyScheduleResponseOneEmployeesItemOverridesMax = 31;
 
 export const getMonthlyScheduleResponseOneEmployeesMax = 2000;
 
+export const getMonthlyScheduleResponseTwoHolidaysItemIdMax = 80;
+
+
+export const getMonthlyScheduleResponseTwoHolidaysItemIdRegExp = new RegExp('^[a-z0-9-]+$');
+export const getMonthlyScheduleResponseTwoHolidaysItemNameMax = 120;
+
+export const getMonthlyScheduleResponseTwoHolidaysItemStartDateRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-\\d{2}$');
+export const getMonthlyScheduleResponseTwoHolidaysItemEndDateRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-\\d{2}$');
+export const getMonthlyScheduleResponseTwoCarryInHolidaysItemIdMax = 80;
+
+
+export const getMonthlyScheduleResponseTwoCarryInHolidaysItemIdRegExp = new RegExp('^[a-z0-9-]+$');
+export const getMonthlyScheduleResponseTwoCarryInHolidaysItemNameMax = 120;
+
+export const getMonthlyScheduleResponseTwoCarryInHolidaysItemStartDateRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-\\d{2}$');
+export const getMonthlyScheduleResponseTwoCarryInHolidaysItemEndDateRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-\\d{2}$');
 
 
 export const GetMonthlyScheduleResponse = zod.object({
   "revision": zod.int().min(getMonthlyScheduleResponseOneRevisionMin),
+  "holidayRevision": zod.int().min(getMonthlyScheduleResponseOneHolidayRevisionMin).describe('Annual holiday calendar revision; required when holidays are supplied.'),
+  "holidays": zod.array(zod.object({
+  "id": zod.string().min(1).max(getMonthlyScheduleResponseOneHolidaysItemIdMax).regex(getMonthlyScheduleResponseOneHolidaysItemIdRegExp),
+  "kind": zod.enum(['eid-fitr', 'eid-adha', 'national-day', 'founding-day']),
+  "name": zod.string().min(1).max(getMonthlyScheduleResponseOneHolidaysItemNameMax),
+  "startDate": zod.string().regex(getMonthlyScheduleResponseOneHolidaysItemStartDateRegExp),
+  "endDate": zod.string().regex(getMonthlyScheduleResponseOneHolidaysItemEndDateRegExp),
+  "enabled": zod.boolean(),
+  "status": zod.enum(['estimated', 'confirmed']).describe('Eid defaults are calendar estimates. Confirmed means checked by the editing team, not an automated official announcement.')
+})).min(getMonthlyScheduleResponseOneHolidaysMin).max(getMonthlyScheduleResponseOneHolidaysMax).describe('Full calendar for the selected Gregorian year. Omitting this preserves existing holidays for older clients. Markers never change assignments.'),
   "shifts": zod.array(zod.object({
   "key": zod.enum(['morning', 'evening', 'night']),
   "startTime": zod.string().regex(getMonthlyScheduleResponseOneShiftsItemStartTimeRegExp),
@@ -60,7 +99,26 @@ export const GetMonthlyScheduleResponse = zod.object({
 })).max(getMonthlyScheduleResponseOneEmployeesMax)
 }).and(zod.object({
   "month": zod.string(),
-  "updatedAt": zod.string().nullable()
+  "updatedAt": zod.string().nullable(),
+  "holidayRevision": zod.int(),
+  "holidays": zod.array(zod.object({
+  "id": zod.string().min(1).max(getMonthlyScheduleResponseTwoHolidaysItemIdMax).regex(getMonthlyScheduleResponseTwoHolidaysItemIdRegExp),
+  "kind": zod.enum(['eid-fitr', 'eid-adha', 'national-day', 'founding-day']),
+  "name": zod.string().min(1).max(getMonthlyScheduleResponseTwoHolidaysItemNameMax),
+  "startDate": zod.string().regex(getMonthlyScheduleResponseTwoHolidaysItemStartDateRegExp),
+  "endDate": zod.string().regex(getMonthlyScheduleResponseTwoHolidaysItemEndDateRegExp),
+  "enabled": zod.boolean(),
+  "status": zod.enum(['estimated', 'confirmed']).describe('Eid defaults are calendar estimates. Confirmed means checked by the editing team, not an automated official announcement.')
+})),
+  "carryInHolidays": zod.array(zod.object({
+  "id": zod.string().min(1).max(getMonthlyScheduleResponseTwoCarryInHolidaysItemIdMax).regex(getMonthlyScheduleResponseTwoCarryInHolidaysItemIdRegExp),
+  "kind": zod.enum(['eid-fitr', 'eid-adha', 'national-day', 'founding-day']),
+  "name": zod.string().min(1).max(getMonthlyScheduleResponseTwoCarryInHolidaysItemNameMax),
+  "startDate": zod.string().regex(getMonthlyScheduleResponseTwoCarryInHolidaysItemStartDateRegExp),
+  "endDate": zod.string().regex(getMonthlyScheduleResponseTwoCarryInHolidaysItemEndDateRegExp),
+  "enabled": zod.boolean(),
+  "status": zod.enum(['estimated', 'confirmed']).describe('Eid defaults are calendar estimates. Confirmed means checked by the editing team, not an automated official announcement.')
+})).describe('Read-only enabled ranges continuing into this month from the previous year\'s calendar.')
 }))
 
 
@@ -72,6 +130,19 @@ export const SaveMonthlyScheduleParams = zod.object({
 })
 
 export const saveMonthlyScheduleBodyRevisionMin = 0;
+
+export const saveMonthlyScheduleBodyHolidayRevisionMin = 0;
+
+export const saveMonthlyScheduleBodyHolidaysItemIdMax = 80;
+
+
+export const saveMonthlyScheduleBodyHolidaysItemIdRegExp = new RegExp('^[a-z0-9-]+$');
+export const saveMonthlyScheduleBodyHolidaysItemNameMax = 120;
+
+export const saveMonthlyScheduleBodyHolidaysItemStartDateRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-\\d{2}$');
+export const saveMonthlyScheduleBodyHolidaysItemEndDateRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-\\d{2}$');
+export const saveMonthlyScheduleBodyHolidaysMin = 4;
+export const saveMonthlyScheduleBodyHolidaysMax = 6;
 
 export const saveMonthlyScheduleBodyShiftsItemStartTimeRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
 export const saveMonthlyScheduleBodyShiftsItemEndTimeRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
@@ -98,6 +169,16 @@ export const saveMonthlyScheduleBodyEmployeesMax = 2000;
 
 export const SaveMonthlyScheduleBody = zod.object({
   "revision": zod.int().min(saveMonthlyScheduleBodyRevisionMin),
+  "holidayRevision": zod.int().min(saveMonthlyScheduleBodyHolidayRevisionMin).optional().describe('Annual holiday calendar revision; required when holidays are supplied.'),
+  "holidays": zod.array(zod.object({
+  "id": zod.string().min(1).max(saveMonthlyScheduleBodyHolidaysItemIdMax).regex(saveMonthlyScheduleBodyHolidaysItemIdRegExp),
+  "kind": zod.enum(['eid-fitr', 'eid-adha', 'national-day', 'founding-day']),
+  "name": zod.string().min(1).max(saveMonthlyScheduleBodyHolidaysItemNameMax),
+  "startDate": zod.string().regex(saveMonthlyScheduleBodyHolidaysItemStartDateRegExp),
+  "endDate": zod.string().regex(saveMonthlyScheduleBodyHolidaysItemEndDateRegExp),
+  "enabled": zod.boolean(),
+  "status": zod.enum(['estimated', 'confirmed']).describe('Eid defaults are calendar estimates. Confirmed means checked by the editing team, not an automated official announcement.')
+})).min(saveMonthlyScheduleBodyHolidaysMin).max(saveMonthlyScheduleBodyHolidaysMax).optional().describe('Full calendar for the selected Gregorian year. Omitting this preserves existing holidays for older clients. Markers never change assignments.'),
   "shifts": zod.array(zod.object({
   "key": zod.enum(['morning', 'evening', 'night']),
   "startTime": zod.string().regex(saveMonthlyScheduleBodyShiftsItemStartTimeRegExp),
@@ -117,6 +198,19 @@ export const SaveMonthlyScheduleBody = zod.object({
 })
 
 export const saveMonthlyScheduleResponseOneRevisionMin = 0;
+
+export const saveMonthlyScheduleResponseOneHolidayRevisionMin = 0;
+
+export const saveMonthlyScheduleResponseOneHolidaysItemIdMax = 80;
+
+
+export const saveMonthlyScheduleResponseOneHolidaysItemIdRegExp = new RegExp('^[a-z0-9-]+$');
+export const saveMonthlyScheduleResponseOneHolidaysItemNameMax = 120;
+
+export const saveMonthlyScheduleResponseOneHolidaysItemStartDateRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-\\d{2}$');
+export const saveMonthlyScheduleResponseOneHolidaysItemEndDateRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-\\d{2}$');
+export const saveMonthlyScheduleResponseOneHolidaysMin = 4;
+export const saveMonthlyScheduleResponseOneHolidaysMax = 6;
 
 export const saveMonthlyScheduleResponseOneShiftsItemStartTimeRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
 export const saveMonthlyScheduleResponseOneShiftsItemEndTimeRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
@@ -139,10 +233,36 @@ export const saveMonthlyScheduleResponseOneEmployeesItemOverridesMax = 31;
 
 export const saveMonthlyScheduleResponseOneEmployeesMax = 2000;
 
+export const saveMonthlyScheduleResponseTwoHolidaysItemIdMax = 80;
+
+
+export const saveMonthlyScheduleResponseTwoHolidaysItemIdRegExp = new RegExp('^[a-z0-9-]+$');
+export const saveMonthlyScheduleResponseTwoHolidaysItemNameMax = 120;
+
+export const saveMonthlyScheduleResponseTwoHolidaysItemStartDateRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-\\d{2}$');
+export const saveMonthlyScheduleResponseTwoHolidaysItemEndDateRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-\\d{2}$');
+export const saveMonthlyScheduleResponseTwoCarryInHolidaysItemIdMax = 80;
+
+
+export const saveMonthlyScheduleResponseTwoCarryInHolidaysItemIdRegExp = new RegExp('^[a-z0-9-]+$');
+export const saveMonthlyScheduleResponseTwoCarryInHolidaysItemNameMax = 120;
+
+export const saveMonthlyScheduleResponseTwoCarryInHolidaysItemStartDateRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-\\d{2}$');
+export const saveMonthlyScheduleResponseTwoCarryInHolidaysItemEndDateRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-\\d{2}$');
 
 
 export const SaveMonthlyScheduleResponse = zod.object({
   "revision": zod.int().min(saveMonthlyScheduleResponseOneRevisionMin),
+  "holidayRevision": zod.int().min(saveMonthlyScheduleResponseOneHolidayRevisionMin).describe('Annual holiday calendar revision; required when holidays are supplied.'),
+  "holidays": zod.array(zod.object({
+  "id": zod.string().min(1).max(saveMonthlyScheduleResponseOneHolidaysItemIdMax).regex(saveMonthlyScheduleResponseOneHolidaysItemIdRegExp),
+  "kind": zod.enum(['eid-fitr', 'eid-adha', 'national-day', 'founding-day']),
+  "name": zod.string().min(1).max(saveMonthlyScheduleResponseOneHolidaysItemNameMax),
+  "startDate": zod.string().regex(saveMonthlyScheduleResponseOneHolidaysItemStartDateRegExp),
+  "endDate": zod.string().regex(saveMonthlyScheduleResponseOneHolidaysItemEndDateRegExp),
+  "enabled": zod.boolean(),
+  "status": zod.enum(['estimated', 'confirmed']).describe('Eid defaults are calendar estimates. Confirmed means checked by the editing team, not an automated official announcement.')
+})).min(saveMonthlyScheduleResponseOneHolidaysMin).max(saveMonthlyScheduleResponseOneHolidaysMax).describe('Full calendar for the selected Gregorian year. Omitting this preserves existing holidays for older clients. Markers never change assignments.'),
   "shifts": zod.array(zod.object({
   "key": zod.enum(['morning', 'evening', 'night']),
   "startTime": zod.string().regex(saveMonthlyScheduleResponseOneShiftsItemStartTimeRegExp),
@@ -161,7 +281,26 @@ export const SaveMonthlyScheduleResponse = zod.object({
 })).max(saveMonthlyScheduleResponseOneEmployeesMax)
 }).and(zod.object({
   "month": zod.string(),
-  "updatedAt": zod.string().nullable()
+  "updatedAt": zod.string().nullable(),
+  "holidayRevision": zod.int(),
+  "holidays": zod.array(zod.object({
+  "id": zod.string().min(1).max(saveMonthlyScheduleResponseTwoHolidaysItemIdMax).regex(saveMonthlyScheduleResponseTwoHolidaysItemIdRegExp),
+  "kind": zod.enum(['eid-fitr', 'eid-adha', 'national-day', 'founding-day']),
+  "name": zod.string().min(1).max(saveMonthlyScheduleResponseTwoHolidaysItemNameMax),
+  "startDate": zod.string().regex(saveMonthlyScheduleResponseTwoHolidaysItemStartDateRegExp),
+  "endDate": zod.string().regex(saveMonthlyScheduleResponseTwoHolidaysItemEndDateRegExp),
+  "enabled": zod.boolean(),
+  "status": zod.enum(['estimated', 'confirmed']).describe('Eid defaults are calendar estimates. Confirmed means checked by the editing team, not an automated official announcement.')
+})),
+  "carryInHolidays": zod.array(zod.object({
+  "id": zod.string().min(1).max(saveMonthlyScheduleResponseTwoCarryInHolidaysItemIdMax).regex(saveMonthlyScheduleResponseTwoCarryInHolidaysItemIdRegExp),
+  "kind": zod.enum(['eid-fitr', 'eid-adha', 'national-day', 'founding-day']),
+  "name": zod.string().min(1).max(saveMonthlyScheduleResponseTwoCarryInHolidaysItemNameMax),
+  "startDate": zod.string().regex(saveMonthlyScheduleResponseTwoCarryInHolidaysItemStartDateRegExp),
+  "endDate": zod.string().regex(saveMonthlyScheduleResponseTwoCarryInHolidaysItemEndDateRegExp),
+  "enabled": zod.boolean(),
+  "status": zod.enum(['estimated', 'confirmed']).describe('Eid defaults are calendar estimates. Confirmed means checked by the editing team, not an automated official announcement.')
+})).describe('Read-only enabled ranges continuing into this month from the previous year\'s calendar.')
 }))
 
 

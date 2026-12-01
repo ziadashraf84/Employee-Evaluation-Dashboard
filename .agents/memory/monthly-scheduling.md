@@ -20,3 +20,9 @@ The monthly schedule must include editable official holidays: Eid al-Fitr, Eid a
 **Why:** The user explicitly requested these four holidays with the ability to edit them.
 
 **How to apply:** Make holiday dates editable rather than assuming annual Eid dates are fixed. Highlight their names and dates without automatically assigning off/vacation or changing shifts, weekly days off or individual overrides.
+
+Holiday edits belong to one shared Gregorian-year calendar, while shift plans remain independently saved by month. Keep Eid calculations explicitly provisional until the team confirms them; a calendar date is not a workplace leave entitlement.
+
+**Why:** A holiday range spanning two months must not acquire conflicting names or dates in those months. Separating annual markers from monthly work plans also avoids changing working hours or days off when correcting an Eid date.
+
+**How to apply:** Retain both monthly and annual conflict checks, preserve holidays when older clients omit them, and preserve unsaved work-hour drafts during calendar refreshes. Show cross-year continuations in January as read-only references to the previous year's calendar.

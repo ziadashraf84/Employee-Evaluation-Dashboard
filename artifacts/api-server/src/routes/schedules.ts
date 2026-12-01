@@ -11,6 +11,8 @@ import { scheduleMonthDays, scheduleValidationError } from "../lib/schedule-vali
 import { reconcileScheduleRoster } from "../lib/schedule-roster";
 import { riyadhDate } from "../lib/monthly-performance";
 import { lockRoster, type RosterTransaction } from "../lib/report-roster";
+import { holidayCalendarForMonth, saveHolidayCalendar, HolidayCalendarConflict } from "../lib/schedule-holidays";
+import { holidayValidationError } from "../lib/saudi-holidays";
 
 const router: IRouter = Router();
 const defaultShifts = [
@@ -45,10 +47,11 @@ router.get("/schedules", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Choose a valid month between 1900 and 2100." }); return;
   }
   const { month } = params.data;
+  const holidayCalendar = await holidayCalendarForMonth(db, month);
   const [saved] = await db.select().from(monthlySchedulesTable).where(eq(monthlySchedulesTable.month, month));
   if (saved) {
     const schedule = GetMonthlyScheduleResponse.parse({
-      month, revision: saved.revision, ...saved.configuration,
+      month, revision: saved.revision, ...saved.configuration, ...holidayCalendar,
       updatedAt: saved.updatedAt.toISOString(),
     });
     if (month >= riyadhDate().slice(0, 7)) {
@@ -63,7 +66,7 @@ router.get("/schedules", async (req, res): Promise<void> => {
   const active = await db.select().from(employeesTable).where(eq(employeesTable.archived, false))
     .orderBy(employeesTable.sortOrder, employeesTable.id);
   res.json(GetMonthlyScheduleResponse.parse({
-    month, revision: 0, updatedAt: null, shifts: defaultShifts,
+    month, revision: 0, updatedAt: null, shifts: defaultShifts, ...holidayCalendar,
     employees: active.map(employee => ({
       employeeId: employee.id, name: employee.name, defaultShift: employee.shift,
       jobPosition: employee.jobPosition,
@@ -82,13 +85,21 @@ router.put("/schedules/:month", requirePermission("editSchedules"), async (req, 
   const { month } = params.data;
   const error = scheduleValidationError(month, body.data);
   if (error) { res.status(400).json({ error }); return; }
+  if (body.data.holidays) {
+    const holidayError = holidayValidationError(Number(month.slice(0, 4)), body.data.holidays);
+    if (holidayError || body.data.holidayRevision === undefined) {
+      res.status(400).json({ error: holidayError ?? "Supply the annual holiday revision when saving holidays." }); return;
+    }
+  }
   const { revision, shifts, employees } = body.data;
   const result = await db.transaction(async tx => {
     await lockRoster(tx);
     const [previous] = await tx.select().from(monthlySchedulesTable).where(eq(monthlySchedulesTable.month, month));
     if ((previous?.revision ?? 0) !== revision) return { kind: "conflict" as const };
+    const holidayCalendar = await holidayCalendarForMonth(tx, month);
+    if (body.data.holidays && body.data.holidayRevision !== holidayCalendar.holidayRevision) return { kind: "conflict" as const };
     const previousData = previous ? GetMonthlyScheduleResponse.parse({
-      month, revision: previous.revision, ...previous.configuration, updatedAt: previous.updatedAt.toISOString(),
+      month, revision: previous.revision, ...previous.configuration, ...holidayCalendar, updatedAt: previous.updatedAt.toISOString(),
     }) : undefined;
     const previousIds = new Set(previousData?.employees.map(e => e.employeeId));
     const ids = employees.map(e => e.employeeId);
@@ -108,16 +119,20 @@ router.put("/schedules/:month", requirePermission("editSchedules"), async (req, 
       : await tx.insert(monthlySchedulesTable).values({ month, revision: 1, configuration })
         .onConflictDoNothing().returning();
     if (!saved) return { kind: "conflict" as const };
-    return { kind: "saved" as const, saved };
+    await saveHolidayCalendar(tx, Number(month.slice(0, 4)), body.data.holidays, holidayCalendar.holidayRevision, holidayCalendar.holidays);
+    return { kind: "saved" as const, saved, holidayCalendar: await holidayCalendarForMonth(tx, month) };
+  }).catch(error => {
+    if (error instanceof HolidayCalendarConflict) return { kind: "conflict" as const };
+    throw error;
   });
   if (result.kind === "conflict") {
-    res.status(409).json({ error: "This month was changed by another user. Reload the saved schedule before saving again." }); return;
+    res.status(409).json({ error: "This month or its annual holiday calendar was changed by another user. Reload before saving again." }); return;
   }
   if (result.kind === "invalid") {
     res.status(400).json({ error: "An employee is missing or archived. Refresh the employee list before adding them." }); return;
   }
   res.json(SaveMonthlyScheduleResponse.parse({
-    month, revision: result.saved.revision, ...result.saved.configuration,
+    month, revision: result.saved.revision, ...result.saved.configuration, ...result.holidayCalendar,
     updatedAt: result.saved.updatedAt.toISOString(),
   }));
 });
