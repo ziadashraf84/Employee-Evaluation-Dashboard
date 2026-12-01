@@ -437,3 +437,12 @@ body{background-image:radial-gradient(hsl(206 30% 80% / .35) 1px,transparent 1px
   .schedule-print .print-group{break-before:page}
   .schedule-print .print-legend{font-size:7pt}
 }
+
+/* Holiday highlights: edge accents only, never covering assignment colors or codes */
+.hol-marker{display:inline-block;min-width:1.25rem;padding:0 2px;border:1px solid hsl(330 55% 38%);border-radius:3px;background:hsl(330 60% 95%);color:hsl(330 60% 28%);font-family:var(--app-font-mono);font-size:9px;font-weight:700;line-height:1.35;text-align:center;white-space:nowrap}
+.hol-head{background:hsl(330 60% 95%)}
+.hol-daynum{box-shadow:inset 0 -3px 0 hsl(330 55% 50%)}
+.roster td.hol-col{border-left:2px solid hsl(330 55% 55%);border-right:2px solid hsl(330 55% 55%)}
+.hol-confirmed{background:hsl(158 45% 90%);color:hsl(158 60% 22%);border-color:hsl(158 45% 60%)}
+.hol-estimated{background:repeating-linear-gradient(135deg,hsl(42 90% 90%) 0 4px,hsl(42 90% 95%) 4px 8px);color:hsl(30 60% 22%);border-color:hsl(42 70% 55%);border-style:dashed}
+@media print{.schedule-print .hol-marker{font-size:5.5pt;padding:0 1px}.schedule-print .hol-head{background:hsl(330 60% 92%)!important}}

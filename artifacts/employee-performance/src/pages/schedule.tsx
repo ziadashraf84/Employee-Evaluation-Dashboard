@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getMonthlySchedule, getGetMonthlyScheduleQueryKey, getListEmployeesQueryKey, useListEmployees, useGetMonthlySchedule, useSaveMonthlySchedule,
-  type MonthlySchedule, type ScheduleEmployee, type ScheduleShift,
+  type MonthlySchedule, type ScheduleEmployee, type ScheduleHoliday, type ScheduleShift,
 } from '@workspace/api-client-react';
 import { AlertTriangle, ChevronLeft, ChevronRight, Eraser, Lock, RotateCw, Save, Settings2, UserPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -19,13 +19,19 @@ import {
 } from '@/lib/schedule';
 import { cn } from '@/lib/utils';
 import { trackEvent } from '@/lib/analytics';
+import { HolidayLegend, HolidayMarker, HolidayPanel } from '@/components/holiday-panel';
+import { dayMarker, dayTitle, holidaySig, holidaysOnDay, monthHolidays, validateHolidays, mergeHolidayRefresh, type ActiveHoliday } from '@/lib/holidays';
 import { REFETCH_MS } from '@/hooks/use-perf';
 
 type Brush = Assignment | 'reset';
 type View = 'all' | ShiftKey;
 
 const status = (e: unknown) => (typeof e === 'object' && e && 'status' in e ? Number((e as { status: unknown }).status) : undefined);
-const sig = (s: MonthlySchedule | undefined) => (s ? JSON.stringify({ sh: s.shifts, e: s.employees.map(normalize) }) : '');
+const sig = (s: MonthlySchedule | undefined) => (s ? JSON.stringify({ sh: s.shifts, e: s.employees.map(normalize), h: holidaySig(s.holidays) }) : '');
+const yearOf = (m: string) => m.slice(0, 4);
+/** Bring a newer shared annual calendar into a month copy, keeping its own hours and patterns. */
+const withCalendar = (s: MonthlySchedule, src: Pick<MonthlySchedule, 'holidays' | 'holidayRevision'>): MonthlySchedule =>
+  ({ ...s, holidays: src.holidays, holidayRevision: src.holidayRevision });
 
 export default function SchedulePage() {
   const perms = usePermissions();
@@ -66,10 +72,13 @@ export default function SchedulePage() {
         const cur = pd[d.month];
         const prevBase = pb[d.month];
         if (!cur || !prevBase || sig(cur) === sig(prevBase)) return { ...pd, [d.month]: fresh };
-        return pd;
+        // Unsaved hours/patterns stay; adopt a newer annual calendar only if holidays were not edited here.
+        const merged = mergeHolidayRefresh(cur, prevBase, d);
+        return merged === cur ? pd : { ...pd, [d.month]: merged };
       });
       const prevBase = pb[d.month];
-      if (prevBase && prevBase.revision === d.revision && prevBase.updatedAt === d.updatedAt) return pb;
+      if (prevBase && prevBase.revision === d.revision && prevBase.updatedAt === d.updatedAt && prevBase.holidayRevision === d.holidayRevision &&
+          holidaySig(prevBase.carryInHolidays) === holidaySig(d.carryInHolidays)) return pb;
       return { ...pb, [d.month]: fresh };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -142,19 +151,43 @@ export default function SchedulePage() {
     employees: [...s.employees, ...missing.map((e) => ({ employeeId: e.id, name: e.name, jobPosition: e.jobPosition ?? '', defaultShift: e.shift, weeklyDaysOff: [], overrides: [] }))],
   }));
 
-  const hoursOk = !!draft && draft.shifts.every(shiftHoursValid);
+  const holErrors = useMemo(() => (draft ? validateHolidays(draft.holidays ?? [], yearOf(month)) : {}), [draft, month]);
+  const holidaysOk = Object.keys(holErrors).length === 0;
+  const holDirty = !!draft && !!base && holidaySig(draft.holidays) !== holidaySig(base.holidays);
+  const activeHol = useMemo(() => (draft ? monthHolidays(draft) : []), [draft]);
+  const setHoliday = (id: string, patch: Partial<ScheduleHoliday>) =>
+    update((s) => ({ ...s, holidays: s.holidays.map((h) => (h.id === id ? { ...h, ...patch } : h)) }));
+  const hoursOk = !!draft && draft.shifts.every(shiftHoursValid) && holidaysOk;
 
   const doSave = async () => {
     if (!draft || !hoursOk) return;
     const m = month;
     setSaveError(null);
     try {
-      const saved = await save.mutateAsync({ month: m, data: { revision: draft.revision, shifts: draft.shifts, employees: draft.employees.map(normalize) } });
+      const saved = await save.mutateAsync({ month: m, data: { revision: draft.revision, shifts: draft.shifts, employees: draft.employees.map(normalize), holidays: draft.holidays, holidayRevision: draft.holidayRevision } });
       trackEvent('schedule_saved', { mode: draft.revision === 0 ? 'created' : 'updated' });
       const rec = activeList && m >= currentMonth ? reconcileRoster(saved, activeList) : saved;
-      setDrafts((p) => ({ ...p, [m]: rec }));
-      setBases((p) => ({ ...p, [m]: rec }));
+      const y = yearOf(m);
+      // Share the saved annual calendar with other months of the same year without touching their unsaved work.
+      setBases((pb) => {
+        setDrafts((pd) => {
+          const next = { ...pd, [m]: rec };
+          for (const [k, v] of Object.entries(pd)) {
+            if (k === m || yearOf(k) !== y) continue;
+            if (!pb[k] || holidaySig(v.holidays) === holidaySig(pb[k].holidays)) next[k] = withCalendar(v, saved);
+          }
+          return next;
+        });
+        const nb = { ...pb, [m]: rec };
+        for (const [k, v] of Object.entries(pb)) if (k !== m && yearOf(k) === y) nb[k] = withCalendar(v, saved);
+        return nb;
+      });
       qc.setQueryData(getGetMonthlyScheduleQueryKey({ month: m }), saved);
+      qc.invalidateQueries({ predicate: (q) => {
+        const [k, p] = q.queryKey as [unknown, { month?: string } | undefined];
+        return k === getGetMonthlyScheduleQueryKey()[0] && !!p?.month && p.month !== m &&
+          (yearOf(p.month) === y || p.month === `${Number(y) + 1}-01`);
+      } });
       toast({ title: 'Schedule saved', description: `${monthLabel(m)}, revision ${saved.revision}` });
     } catch (e) {
       if (status(e) === 409) setConflict(true);
@@ -236,7 +269,7 @@ export default function SchedulePage() {
           {conflict && (
             <div className="no-print rounded-lg border border-destructive/50 bg-destructive/5 p-3 flex flex-wrap items-center gap-3" data-testid="status-conflict">
               <AlertTriangle className="size-5 text-destructive" />
-              <div className="flex-1 text-sm"><b>Someone else saved this month first.</b> Your changes are still here and were not saved. Reloading replaces them with the latest saved version.</div>
+              <div className="flex-1 text-sm"><b>Someone else saved this month or the {yearOf(month)} holiday calendar first.</b> Your changes are still here and were not saved. Reloading replaces them with the latest saved version.</div>
               <Button variant="destructive" size="sm" onClick={reloadServer} disabled={reloading} data-testid="button-reload-conflict"><RotateCw className="size-4" /> Reload latest and discard mine</Button>
             </div>
           )}
@@ -291,6 +324,19 @@ export default function SchedulePage() {
             )}
           </div>
 
+          <HolidayPanel
+            month={month}
+            year={yearOf(month)}
+            holidays={draft.holidays ?? []}
+            carryIn={draft.carryInHolidays ?? []}
+            errors={holErrors}
+            editable={canEdit && !locked}
+            dirty={holDirty}
+            onChange={setHoliday}
+            onGoPrevYear={() => goMonth(`${Number(yearOf(month)) - 1}-12`)}
+          />
+          {!holidaysOk && <div className="no-print rounded-md border border-destructive/50 bg-destructive/5 px-3 py-2 text-[12.5px]" data-testid="text-holiday-errors">Fix the holiday calendar before saving. Your other changes are kept.</div>}
+
           <div className="no-print"><Legend draft={draft} /></div>
 
           {draft.employees.length === 0 ? (
@@ -305,11 +351,21 @@ export default function SchedulePage() {
                   <tr className="bg-sidebar text-sidebar-foreground">
                     <th className="sticky left-0 z-30 bg-sidebar min-w-[190px] text-left px-2" rowSpan={2}>Employee</th>
                     <th className="min-w-[64px]" rowSpan={2}>Days off</th>
-                    {days.map((d) => <th key={d.day} className={cn('num w-8 py-1', d.day === todayDay && 'bg-sidebar-primary text-sidebar-primary-foreground')}>{d.day}</th>)}
+                    {days.map((d) => <th key={d.day} className={cn('num w-8 py-1', d.day === todayDay && 'bg-sidebar-primary text-sidebar-primary-foreground', holidaysOnDay(activeHol, month, d.day).length > 0 && 'hol-daynum')}>{d.day}</th>)}
                   </tr>
                   <tr className="bg-secondary">
                     {days.map((d) => <th key={d.day} className={cn('font-medium py-0.5 text-[10px]', (d.dow === 5 || d.dow === 6) && 'text-destructive')}>{WEEKDAYS[d.dow]}</th>)}
                   </tr>
+                  {activeHol.length > 0 && (
+                    <tr className="bg-card" data-testid="row-holiday-markers">
+                      <th className="sticky left-0 z-30 bg-card text-left px-2 text-[10px] font-semibold" colSpan={2}>Holiday</th>
+                      {days.map((d) => { const hs = holidaysOnDay(activeHol, month, d.day); return (
+                        <th key={d.day} className={cn('py-0.5', hs.length && 'hol-head')} title={hs.length ? dayTitle(hs) : undefined} data-testid={`marker-holiday-${d.day}`}>
+                          {hs.length ? <><HolidayMarker code={dayMarker(hs)} /><span className="sr-only">{dayTitle(hs)}</span></> : null}
+                        </th>
+                      ); })}
+                    </tr>
+                  )}
                 </thead>
                 {groups.map((k) => {
                   const list = draft.employees.filter((e) => e.defaultShift === k);
@@ -336,7 +392,7 @@ export default function SchedulePage() {
                           {days.map((d) => {
                             const { a, overridden } = assignmentFor(e, d.day, d.dow);
                             return (
-                              <td key={d.day} className="p-0">
+                              <td key={d.day} className={cn('p-0', holidaysOnDay(activeHol, month, d.day).length > 0 && 'hol-col')}>
                                 <button
                                   type="button"
                                   disabled={locked}
@@ -357,7 +413,7 @@ export default function SchedulePage() {
             </div>
           )}
 
-          <PrintRoster draft={draft} days={days} groups={groups} />
+          <PrintRoster draft={draft} days={days} groups={groups} active={activeHol} />
         </>
       )}
 
@@ -447,12 +503,13 @@ function Legend({ draft }: { draft: MonthlySchedule }) {
   );
 }
 
-function PrintRoster({ draft, days, groups }: { draft: MonthlySchedule; days: { day: number; dow: number }[]; groups: ShiftKey[] }) {
+function PrintRoster({ draft, days, groups, active }: { draft: MonthlySchedule; days: { day: number; dow: number }[]; groups: ShiftKey[]; active: ActiveHoliday[] }) {
   return (
     <div className="print-only schedule-print">
       <h1 style={{ fontSize: '13pt', fontWeight: 700, margin: '0 0 2pt' }}>Monthly staff schedule - {monthLabel(draft.month)}</h1>
       <p style={{ fontSize: '8pt', margin: '0 0 4pt' }}>Ashraf Mansour · revision {draft.revision}</p>
       <Legend draft={draft} />
+      <div style={{ marginTop: '3pt' }}><HolidayLegend active={active} month={draft.month} /></div>
       {groups.map((k, gi) => {
         const list = draft.employees.filter((e) => e.defaultShift === k);
         if (!list.length) return null;
@@ -463,6 +520,7 @@ function PrintRoster({ draft, days, groups }: { draft: MonthlySchedule; days: { 
               <tr><th colSpan={days.length + 1} style={{ textAlign: 'left' }}>{ASSIGN_META[k].label} ({ASSIGN_META[k].code}) · {hoursLabel(shiftOf(draft, k))}</th></tr>
               <tr><th rowSpan={2}>Employee</th>{days.map((d) => <th key={d.day} className="c">{d.day}</th>)}</tr>
               <tr>{days.map((d) => <th key={d.day} className="c">{WEEKDAYS[d.dow].slice(0, 2)}</th>)}</tr>
+              {active.length > 0 && <tr><th style={{ textAlign: 'left' }}>Holiday</th>{days.map((d) => { const hs = holidaysOnDay(active, draft.month, d.day); return <th key={d.day} className={cn('c', hs.length && 'hol-head')}>{dayMarker(hs)}</th>; })}</tr>}
             </thead>
             <tbody>
               {list.map((e) => (

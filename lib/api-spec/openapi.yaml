@@ -43,8 +43,8 @@ paths:
               schema: { $ref: "#/components/schemas/MonthlySchedule" }
         "400": { description: Invalid schedule or unknown employee }
         "401": { description: Sign in required }
-        "403": { description: Admin or editor permission required }
-        "409": { description: Another user changed this month; reload before saving }
+        "403": { description: "Schedule editing permission required, including Evaluator" }
+        "409": { description: Another user changed this month or its annual holiday calendar; reload before saving }
   /access/me:
     get:
       operationId: getCurrentAccess
@@ -451,6 +451,17 @@ components:
       properties:
         day: { type: integer, minimum: 1, maximum: 31 }
         assignment: { type: string, enum: [morning, evening, night, off, vacation] }
+    ScheduleHoliday:
+      type: object
+      required: [id, kind, name, startDate, endDate, enabled, status]
+      properties:
+        id: { type: string, minLength: 1, maxLength: 80, pattern: '^[a-z0-9-]+$' }
+        kind: { type: string, enum: [eid-fitr, eid-adha, national-day, founding-day] }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        startDate: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])-\d{2}$' }
+        endDate: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])-\d{2}$' }
+        enabled: { type: boolean }
+        status: { type: string, enum: [estimated, confirmed], description: "Eid defaults are calendar estimates. Confirmed means checked by the editing team, not an automated official announcement." }
     ScheduleEmployee:
       type: object
       required: [employeeId, name, defaultShift, weeklyDaysOff, overrides]
@@ -473,6 +484,13 @@ components:
       required: [revision, shifts, employees]
       properties:
         revision: { type: integer, minimum: 0 }
+        holidayRevision: { type: integer, minimum: 0, description: Annual holiday calendar revision; required when holidays are supplied. }
+        holidays:
+          type: array
+          minItems: 4
+          maxItems: 6
+          description: Full calendar for the selected Gregorian year. Omitting this preserves existing holidays for older clients. Markers never change assignments.
+          items: { $ref: "#/components/schemas/ScheduleHoliday" }
         shifts:
           type: array
           minItems: 3
@@ -486,8 +504,14 @@ components:
       allOf:
         - { $ref: "#/components/schemas/MonthlyScheduleInput" }
         - type: object
-          required: [month, updatedAt]
+          required: [month, updatedAt, holidays, holidayRevision, carryInHolidays]
           properties:
             month: { type: string }
             updatedAt: { type: ["string", "null"] }
+            holidayRevision: { type: integer }
+            holidays: { type: array, items: { $ref: "#/components/schemas/ScheduleHoliday" } }
+            carryInHolidays:
+              type: array
+              items: { $ref: "#/components/schemas/ScheduleHoliday" }
+              description: Read-only enabled ranges continuing into this month from the previous year's calendar.
 

@@ -286,6 +286,49 @@ export interface ScheduleOverride {
   assignment: ScheduleOverrideAssignment;
 }
 
+export type ScheduleHolidayKind = typeof ScheduleHolidayKind[keyof typeof ScheduleHolidayKind];
+
+
+export const ScheduleHolidayKind = {
+  'eid-fitr': 'eid-fitr',
+  'eid-adha': 'eid-adha',
+  'national-day': 'national-day',
+  'founding-day': 'founding-day',
+} as const;
+
+/**
+ * Eid defaults are calendar estimates. Confirmed means checked by the editing team, not an automated official announcement.
+ */
+export type ScheduleHolidayStatus = typeof ScheduleHolidayStatus[keyof typeof ScheduleHolidayStatus];
+
+
+export const ScheduleHolidayStatus = {
+  estimated: 'estimated',
+  confirmed: 'confirmed',
+} as const;
+
+export interface ScheduleHoliday {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     * @pattern ^[a-z0-9-]+$
+     */
+  id: string;
+  kind: ScheduleHolidayKind;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name: string;
+  /** @pattern ^\d{4}-(0[1-9]|1[0-2])-\d{2}$ */
+  startDate: string;
+  /** @pattern ^\d{4}-(0[1-9]|1[0-2])-\d{2}$ */
+  endDate: string;
+  enabled: boolean;
+  /** Eid defaults are calendar estimates. Confirmed means checked by the editing team, not an automated official announcement. */
+  status: ScheduleHolidayStatus;
+}
+
 export type ScheduleEmployeeDefaultShift = typeof ScheduleEmployeeDefaultShift[keyof typeof ScheduleEmployeeDefaultShift];
 
 
@@ -320,6 +363,17 @@ export interface MonthlyScheduleInput {
   /** @minimum 0 */
   revision: number;
   /**
+     * Annual holiday calendar revision; required when holidays are supplied.
+     * @minimum 0
+     */
+  holidayRevision?: number;
+  /**
+     * Full calendar for the selected Gregorian year. Omitting this preserves existing holidays for older clients. Markers never change assignments.
+     * @minItems 4
+     * @maxItems 6
+     */
+  holidays?: ScheduleHoliday[];
+  /**
      * @minItems 3
      * @maxItems 3
      */
@@ -332,6 +386,10 @@ export type MonthlySchedule = MonthlyScheduleInput & ({
   month: string;
   /** @nullable */
   updatedAt: string | null;
+  holidayRevision: number;
+  holidays: ScheduleHoliday[];
+  /** Read-only enabled ranges continuing into this month from the previous year's calendar. */
+  carryInHolidays: ScheduleHoliday[];
 });
 
 export type GetMonthlyScheduleParams = {
