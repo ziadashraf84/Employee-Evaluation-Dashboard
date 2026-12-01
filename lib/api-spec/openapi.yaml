@@ -133,9 +133,10 @@ paths:
   /statistics:
     get:
       operationId: getStatistics
-      description: Filters raw evaluation dates before aggregation. Bounded ranges include one preceding calendar month for comparisons. Current Riyadh month is excluded.
+      description: Filters raw evaluation dates before aggregation and joins frozen monthly rosters for group classification. Bounded ranges include one preceding comparison month. Current Riyadh month is excluded. Supervisor scope is forbidden to Viewer.
       parameters:
         - { name: range, in: query, schema: { type: string, enum: ["6", "12", all], default: "12" } }
+        - { name: group, in: query, schema: { $ref: "#/components/schemas/ReportGroup" } }
       responses:
         "200":
           description: Previous calendar months with recorded evaluations; mean of employee monthly mean scores
@@ -143,6 +144,7 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/MonthlyStatistic" } }
         "400": { description: Invalid statistics range }
+        "403": { description: Supervisor statistics are unavailable to Viewer }
   /employees:
     get:
       operationId: listEmployees
@@ -200,6 +202,10 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Evaluation" }
+        "400": { description: Invalid values or month }
+        "403": { description: Forbidden group or future month }
+        "404": { description: Employee is not a member of the selected monthly roster }
+        "409": { description: Form month does not match the selected month }
   /monthly-evaluations/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: integer } }
@@ -216,6 +222,10 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Evaluation" }
+        "400": { description: Invalid values or attempted employee or month change }
+        "403": { description: Forbidden group or future month }
+        "404": { description: Evaluation or monthly roster member not found }
+        "409": { description: Form month does not match the evaluation month }
     delete:
       operationId: deleteEvaluation
       responses:
@@ -242,12 +252,13 @@ paths:
   /report:
     get:
       operationId: getReport
-      description: One evaluation per employee for a selected month. Existing daily records are grouped as count totals and criterion averages unless a monthly replacement exists. Defaults to the current Riyadh month. Current reports show active employees; historical months and archive mode preserve evaluated archived employees.
+      description: One evaluation per roster member for a selected month and group. Daily originals aggregate unless a monthly replacement exists. Historical names, order and job positions come from frozen monthly rosters, never today's active list. Supervisor scope is forbidden to Viewer. Lead values are never returned.
       parameters:
         - { name: month, in: query, schema: { type: string } }
         - { name: date, in: query, deprecated: true, schema: { type: string } }
         - { name: includeArchived, in: query, schema: { type: string, enum: ["true", "false"] } }
         - { name: shift, in: query, schema: { type: string, enum: [all, morning, evening, night] } }
+        - { name: group, in: query, schema: { $ref: "#/components/schemas/ReportGroup" } }
       responses:
         "200":
           description: Monthly employee evaluations; tasks and tickets are counts excluded from scores
@@ -255,6 +266,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Report" }
         "400": { description: Invalid report filters }
+        "403": { description: Supervisor evaluations are unavailable to Viewer }
   /report/dates:
     get:
       operationId: getReportDates
@@ -262,6 +274,7 @@ paths:
       parameters:
         - { name: month, in: query, required: true, schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' } }
         - { name: shift, in: query, schema: { type: string, enum: [all, morning, evening, night] } }
+        - { name: group, in: query, schema: { $ref: "#/components/schemas/ReportGroup" } }
       responses:
         "200":
           description: Recorded dates in descending order
@@ -269,6 +282,7 @@ paths:
             application/json:
               schema: { type: array, items: { type: string } }
         "400": { description: Invalid month or shift }
+        "403": { description: Supervisor evaluation dates are unavailable to Viewer }
   /healthz:
     get:
       operationId: healthCheck
@@ -284,6 +298,13 @@ paths:
                 $ref: "#/components/schemas/HealthStatus"
 components:
   schemas:
+    ReportGroup:
+      type: string
+      enum: [employees, supervisors]
+      description: Defaults to employees. Supervisor data requires explicit non-Viewer permission.
+    EvaluationGroup:
+      type: string
+      enum: [employee, supervisor, lead]
     AccessRole:
       type: string
       enum: [admin, editor, evaluator, viewer]
@@ -304,7 +325,7 @@ components:
         updatedAt: { type: string }
     AccessPermissions:
       type: object
-      required: [manageUsers, editEmployees, editSchedules, writeEvaluations, deleteEvaluations, viewReports, exportReports]
+      required: [manageUsers, editEmployees, editSchedules, writeEvaluations, deleteEvaluations, viewReports, exportReports, viewSupervisorEvaluations]
       properties:
         manageUsers: { type: boolean }
         editEmployees: { type: boolean }
@@ -313,6 +334,7 @@ components:
         deleteEvaluations: { type: boolean }
         viewReports: { type: boolean }
         exportReports: { type: boolean }
+        viewSupervisorEvaluations: { type: boolean }
     CurrentAccess:
       type: object
       required: [user, permissions]
@@ -335,6 +357,7 @@ components:
       required: [name, shift]
       properties:
         name: { type: string, minLength: 1, maxLength: 120 }
+        jobPosition: { type: string, maxLength: 120, description: Free-text job position, separate from account permissions. }
         shift: { type: string, enum: [morning, evening, night] }
         sortOrder: { type: integer, minimum: 0, maximum: 1000000 }
     EmployeeOrderInput:
@@ -356,14 +379,17 @@ components:
       allOf:
         - { $ref: "#/components/schemas/EmployeeInput" }
         - type: object
-          required: [id]
+          required: [id, jobPosition, evaluationGroup]
           properties:
             id: { type: integer }
+            jobPosition: { type: string }
+            evaluationGroup: { $ref: "#/components/schemas/EvaluationGroup" }
     EvaluationInput:
       type: object
       required: [employeeId, tasks, tickets, quality, communication, teamwork, initiative, problemSolving, timeManagement, compliance, achievement]
       properties:
         employeeId: { type: integer }
+        group: { $ref: "#/components/schemas/ReportGroup" }
         month:
           type: string
           pattern: '^\d{4}-(0[1-9]|1[0-2])$'
@@ -395,11 +421,14 @@ components:
             score: { type: number }
     Report:
       type: object
-      required: [today, currentMonth, month, employees, evaluations]
+      required: [today, currentMonth, month, group, employees, evaluations, leaders, historicalNotice]
       properties:
         today: { type: string }
         currentMonth: { type: string }
         month: { type: string }
+        group: { $ref: "#/components/schemas/ReportGroup" }
+        historicalNotice: { type: ["string", "null"], description: Limits of reconstructed pre-snapshot rosters, never invented historical names. }
+        leaders: { type: array, items: { $ref: "#/components/schemas/Employee" }, description: Names and job positions only, no evaluation values. Not included in staff totals. }
         employees: { type: array, items: { $ref: "#/components/schemas/Employee" } }
         evaluations: { type: array, items: { $ref: "#/components/schemas/Evaluation" } }
     HealthStatus:
@@ -428,6 +457,7 @@ components:
       properties:
         employeeId: { type: integer, minimum: 1 }
         name: { type: string, minLength: 1, maxLength: 120 }
+        jobPosition: { type: string, maxLength: 120 }
         defaultShift: { type: string, enum: [morning, evening, night] }
         weeklyDaysOff:
           type: array

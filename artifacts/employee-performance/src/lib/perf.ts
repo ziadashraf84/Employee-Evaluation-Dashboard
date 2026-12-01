@@ -129,29 +129,32 @@ function cell(v: string | number | null | undefined): string {
   return '"' + s.replace(/"/g, '""') + '"';
 }
 
-export function buildCsv(rows: Row[], meta: { month: string; shift: ShiftFilter; search: string }) {
+export function buildCsv(rows: Row[], meta: { month: string; shift: ShiftFilter; search: string; group?: Group; leaders?: Employee[] }) {
   const t = totals(rows);
+  const g = meta.group ?? 'employees';
   const lines: (string | number | null)[][] = [
-    ['Monthly performance report - Ashraf Mansour'],
+    [g === 'supervisors' ? 'Supervisor evaluation report - Ashraf Mansour' : 'Monthly performance report - Ashraf Mansour'],
+    ['Group', GROUP_LABEL[g]],
     ['Period', `${meta.month} (${monthLabel(meta.month)})`],
     ['Shift', SHIFT_FILTER_LABEL[meta.shift]],
     ['Search', meta.search || 'None'],
     ['Method', SCORE_FORMULA + ' | One evaluation per employee per month'],
     [],
-    ['#', 'Employee', 'Shift', 'Tasks', 'Tickets', ...CRITERIA.map((c) => c.short), 'Overall %'],
+    ...(meta.leaders?.length ? [['Leadership (not evaluated)', ...meta.leaders.map((l) => `${l.name}${l.jobPosition ? ` (${l.jobPosition})` : ''}`)], []] : []),
+    ['#', g === 'supervisors' ? 'Supervisor' : 'Employee', 'Job position', 'Shift', 'Tasks', 'Tickets', ...CRITERIA.map((c) => c.short), 'Overall %'],
     ...rows.map((r, i) => [
-      i + 1, r.employee.name, shiftLabel(r.employee.shift),
+      i + 1, r.employee.name, r.employee.jobPosition ?? '', shiftLabel(r.employee.shift),
       r.tasks, r.tickets,
       ...CRITERIA.map((c) => (r.criteria[c.key] == null ? '-' : fmt(r.criteria[c.key]))),
       r.score == null ? 'Not evaluated' : fmt(r.score),
     ]),
-    ['', 'Total', `${t.evaluated}/${t.employees}`, t.tasks, t.tickets, ...CRITERIA.map((c) => fmt(t.criteria[c.key]).replace('—', '-')), fmt(t.score).replace('—', '-')],
+    ['', 'Total', '', `${t.evaluated}/${t.employees}`, t.tasks, t.tickets, ...CRITERIA.map((c) => fmt(t.criteria[c.key]).replace('—', '-')), fmt(t.score).replace('—', '-')],
   ];
   return '\uFEFF' + lines.map((l) => l.map(cell).join(',')).join('\r\n');
 }
 
-export function csvFileName(month: string, shift: ShiftFilter) {
-  return `ashraf-mansour-report-${month}-${shift}.csv`;
+export function csvFileName(month: string, shift: ShiftFilter, group: Group = 'employees') {
+  return group === 'supervisors' ? `ashraf-mansour-supervisors-${month}-${shift}.csv` : `ashraf-mansour-report-${month}-${shift}.csv`;
 }
 
 export function downloadText(content: string, filename: string) {
@@ -169,4 +172,22 @@ export function downloadText(content: string, filename: string) {
 export function errMsg(e: unknown) {
   if (e instanceof Error) return e.message;
   return 'An unexpected error occurred';
+}
+
+/* ---------- Evaluation groups ---------- */
+export type Group = 'employees' | 'supervisors';
+export const GROUP_LABEL: Record<Group, string> = { employees: 'Employees', supervisors: 'Supervisors' };
+export const parseGroup = (s: string | null | undefined): Group => (s === 'supervisors' ? 'supervisors' : 'employees');
+/** Group allowed for the current user: supervisors only when explicitly permitted. */
+export const allowedGroup = (g: Group, canSupervisors: boolean): Group => (g === 'supervisors' && canSupervisors ? 'supervisors' : 'employees');
+export const isLeader = (e: Pick<Employee, 'evaluationGroup'> | null | undefined) => !!e && (e.evaluationGroup === 'lead' || e.evaluationGroup === 'supervisor');
+/** Only used where the server classification is unavailable (schedule rows). Explicit titles only, never names. */
+export function leadershipOf(jobPosition: string | null | undefined): 'lead' | 'supervisor' | null {
+  const t = (jobPosition ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+  if (t === 'operation lead' || t === 'operations lead') return 'lead';
+  if (t === 'supervisor') return 'supervisor';
+  return null;
+}
+export function groupQs(month: string, group: Group) {
+  return `month=${month}${group === 'supervisors' ? '&group=supervisors' : ''}`;
 }

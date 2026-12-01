@@ -6,7 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { GetStatisticsRange } from './getStatisticsRange';
+import type { ReportGroup } from './reportGroup';
 
 export type GetStatisticsParams = {
 range?: GetStatisticsRange;
+group?: ReportGroup;
 };

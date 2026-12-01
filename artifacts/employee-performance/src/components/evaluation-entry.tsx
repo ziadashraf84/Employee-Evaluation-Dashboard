@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { usePerfMutations } from '@/hooks/use-perf';
-import { errMsg, evaluationFor, monthLabel, shiftLabel } from '@/lib/perf';
+import { errMsg, evaluationFor, monthLabel, shiftLabel, type Group } from '@/lib/perf';
 import { CriteriaFields, draftFrom, emptyDraft, validateDraft, type EvalDraft } from './criteria-fields';
 
 type Props = {
@@ -20,11 +20,14 @@ type Props = {
   selectedId: number | null;
   onSelect: (id: number | null) => void;
   onDirtyChange: (dirty: boolean) => void;
+  /** Evaluation group; supervisors must be sent explicitly. */
+  group?: Group;
 };
 
 const sameDraft = (a: EvalDraft, b: EvalDraft) => (Object.keys(a) as (keyof EvalDraft)[]).every((k) => a[k] === b[k]);
 
-export function EvaluationEntry({ employees, month, currentMonth, evaluations, loading, selectedId, onSelect, onDirtyChange }: Props) {
+export function EvaluationEntry({ employees, month, currentMonth, evaluations, loading, selectedId, onSelect, onDirtyChange, group = 'employees' }: Props) {
+  const who = group === 'supervisors' ? 'supervisor' : 'employee';
   const { saveEvaluation } = usePerfMutations();
   const { toast } = useToast();
   const editable = month <= currentMonth;
@@ -47,7 +50,7 @@ export function EvaluationEntry({ employees, month, currentMonth, evaluations, l
   // Re-initialize on employee/month change; on server updates only when there is no unsaved work.
   useEffect(() => {
     if (loading) return;
-    const scope = `${month}:${selectedActive ? selectedId : 'none'}`;
+    const scope = `${group}:${month}:${selectedActive ? selectedId : 'none'}`;
     const next = existing ? draftFrom(existing) : emptyDraft();
     if (scope !== scopeRef.current) {
       scopeRef.current = scope;
@@ -61,7 +64,7 @@ export function EvaluationEntry({ employees, month, currentMonth, evaluations, l
       setBaseline(next);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [month, selectedId, selectedActive, existingKey, loading]);
+  }, [group, month, selectedId, selectedActive, existingKey, loading]);
 
   // Clear selection only when the employee is unavailable in this month's roster.
   useEffect(() => {
@@ -71,14 +74,14 @@ export function EvaluationEntry({ employees, month, currentMonth, evaluations, l
 
   const pick = (id: number) => {
     if (id === selectedId) return;
-    if (dirty && !confirm('You have unsaved changes for this employee. Discard them and switch?')) return;
+    if (dirty && !confirm(`You have unsaved changes for this ${who}. Discard them and switch?`)) return;
     onSelect(id);
   };
 
   const submit = () => {
     if (!editable) return;
     if (!selectedId || !selectedActive) {
-      toast({ title: 'Select an employee first', variant: 'destructive' });
+      toast({ title: `Select a ${who} first`, variant: 'destructive' });
       return;
     }
     const v = validateDraft(draft);
@@ -89,10 +92,10 @@ export function EvaluationEntry({ employees, month, currentMonth, evaluations, l
     setErrors({});
     const sent = draft;
     saveEvaluation.mutate(
-      { data: { employeeId: selectedId, month, expectedMonth: month, ...v.value } },
+      { data: { employeeId: selectedId, group, month, expectedMonth: month, ...v.value } },
       {
         onSuccess: (ev) => {
-          if (scopeRef.current === `${month}:${selectedId}`) setBaseline(sent);
+          if (scopeRef.current === `${group}:${month}:${selectedId}`) setBaseline(sent);
           toast({ title: existing ? 'Monthly evaluation updated' : 'Monthly evaluation saved', description: `${monthLabel(ev.month)}, overall ${ev.score.toFixed(2)}%` });
         },
         onError: (e) => toast({ title: 'Could not save', description: errMsg(e), variant: 'destructive' }),
@@ -104,10 +107,10 @@ export function EvaluationEntry({ employees, month, currentMonth, evaluations, l
     <section className="no-print rounded-lg border bg-card p-4 lg:sticky lg:top-24" data-testid="form-evaluation">
       <div className="flex items-start justify-between gap-2 mb-3">
         <div>
-          <h2 className="font-display font-semibold">Monthly evaluation</h2>
+          <h2 className="font-display font-semibold">{group === 'supervisors' ? 'Supervisor evaluation' : 'Monthly evaluation'}</h2>
           <p className="text-[11px] text-muted-foreground">
             {editable
-              ? 'Edit the selected month below. Saving updates that employee’s monthly evaluation without creating a duplicate.'
+              ? `Edit the selected month below. Saving updates that ${who}’s monthly evaluation without creating a duplicate.`
               : 'Future monthly evaluations are not open for editing.'}
           </p>
         </div>
@@ -118,12 +121,12 @@ export function EvaluationEntry({ employees, month, currentMonth, evaluations, l
         <span className="num font-medium">{month}</span>
         <span className="text-muted-foreground truncate">{monthLabel(month)}</span>
       </div>
-      <label className="block text-[12px] font-medium mb-1">Employee</label>
+      <label className="block text-[12px] font-medium mb-1">{group === 'supervisors' ? 'Supervisor' : 'Employee'}</label>
       <Select value={selectedActive ? String(selectedId) : ''} onValueChange={(v) => pick(Number(v))} disabled={loading || saveEvaluation.isPending}>
-        <SelectTrigger data-testid="select-employee"><SelectValue placeholder="Select an employee" /></SelectTrigger>
+        <SelectTrigger data-testid="select-employee"><SelectValue placeholder={`Select a ${who}`} /></SelectTrigger>
         <SelectContent>
           {employees.map((e) => (
-            <SelectItem key={e.id} value={String(e.id)}>{e.name} · {shiftLabel(e.shift)}</SelectItem>
+            <SelectItem key={e.id} value={String(e.id)}>{e.name}{e.jobPosition ? ` (${e.jobPosition})` : ''} · {shiftLabel(e.shift)}</SelectItem>
           ))}
         </SelectContent>
       </Select>

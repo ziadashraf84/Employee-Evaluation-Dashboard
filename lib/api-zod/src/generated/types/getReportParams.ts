@@ -7,10 +7,12 @@
  */
 import type { GetReportIncludeArchived } from './getReportIncludeArchived';
 import type { GetReportShift } from './getReportShift';
+import type { ReportGroup } from './reportGroup';
 
 export type GetReportParams = {
 month?: string;
 date?: string;
 includeArchived?: GetReportIncludeArchived;
 shift?: GetReportShift;
+group?: ReportGroup;
 };

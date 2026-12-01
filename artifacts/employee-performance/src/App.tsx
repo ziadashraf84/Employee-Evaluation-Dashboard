@@ -163,6 +163,16 @@ function AccessGate({ children }: { children: ReactNode }) {
   const meKey = getGetCurrentAccessQueryKey()[0];
   const denied = me.isError || (me.data && me.data.user.status !== 'active');
 
+  // Role downgrade: drop any cached supervisor data as soon as the refreshed access revokes it.
+  const canSup = !!me.data?.permissions.viewSupervisorEvaluations;
+  useEffect(() => {
+    if (!canSup) {
+      qc.removeQueries({
+        predicate: (q) => q.queryKey.some((k) => !!k && typeof k === 'object' && (k as { group?: unknown }).group === 'supervisors'),
+      });
+    }
+  }, [canSup, qc]);
+
   useEffect(() => {
     if (denied) {
       qc.removeQueries({ predicate: (q) => q.queryKey[0] !== meKey });
@@ -180,6 +190,12 @@ function AccessGate({ children }: { children: ReactNode }) {
 function AdminOnly({ children }: { children: ReactNode }) {
   const access = useAccess();
   if (!access?.permissions.manageUsers) return <Redirect to="/report" />;
+  return <>{children}</>;
+}
+
+function SupervisorOnly({ children }: { children: ReactNode }) {
+  const access = useAccess();
+  if (!access?.permissions.viewSupervisorEvaluations) return <Redirect to="/report" />;
   return <>{children}</>;
 }
 
@@ -252,7 +268,8 @@ function ClerkProviderWithRoutes() {
             <Route path="/" component={HomeRedirect} />
             <Route path="/sign-in/*?" component={SignInPage} />
             <Route path="/sign-up/*?" component={SignUpPage} />
-            <Route path="/report"><Protected><ReportPage /></Protected></Route>
+            <Route path="/report"><Protected><ReportPage key="employees" group="employees" /></Protected></Route>
+            <Route path="/supervisors"><Protected><SupervisorOnly><ReportPage key="supervisors" group="supervisors" /></SupervisorOnly></Protected></Route>
             <Route path="/employees"><Protected><EmployeesPage /></Protected></Route>
             <Route path="/history"><Protected><HistoryPage /></Protected></Route>
             <Route path="/schedule"><Protected><SchedulePage /></Protected></Route>

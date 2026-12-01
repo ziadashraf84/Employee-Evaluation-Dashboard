@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useClerk } from '@clerk/react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Archive, BarChart3, CalendarDays, LineChart, LogOut, ShieldCheck, Users } from 'lucide-react';
+import { Archive, BarChart3, CalendarDays, ClipboardCheck, LineChart, LogOut, ShieldCheck, Users } from 'lucide-react';
 import { dateLabel, riyadhToday } from '@/lib/perf';
 import { cn } from '@/lib/utils';
 import { useAccess, ROLE_LABEL } from '@/hooks/use-access';
@@ -10,6 +10,7 @@ import { BrandMark, basePath } from '@/components/auth-screens';
 
 const NAV = [
   { href: '/report', label: 'Monthly report', icon: BarChart3, id: 'report', admin: false },
+  { href: '/supervisors', label: 'Supervisors', icon: ClipboardCheck, id: 'supervisors', admin: false, sup: true },
   { href: '/schedule', label: 'Monthly Schedule', icon: CalendarDays, id: 'schedule', admin: false },
   { href: '/statistics', label: 'Statistics', icon: LineChart, id: 'statistics', admin: false },
   { href: '/employees', label: 'Employees', icon: Users, id: 'employees', admin: false },
@@ -23,6 +24,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { signOut } = useClerk();
   const qc = useQueryClient();
   const canManage = !!access?.permissions.manageUsers;
+  const canSup = !!access?.permissions.viewSupervisorEvaluations;
   const logout = () => { qc.clear(); signOut({ redirectUrl: basePath || '/' }); };
   return (
     <div dir="ltr" className="min-h-[100dvh]">
@@ -36,7 +38,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </span>
           </Link>
           <nav className="flex gap-1 overflow-x-auto order-3 md:order-none w-full md:w-auto">
-            {NAV.filter((n) => !n.admin || canManage).map((n) => {
+            {NAV.filter((n) => (!n.admin || canManage) && (!('sup' in n) || canSup)).map((n) => {
               const active = loc === n.href;
               return (
                 <Link

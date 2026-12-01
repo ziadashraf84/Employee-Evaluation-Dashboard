@@ -31,6 +31,7 @@ async function unusedMonth(startYear) {
     const month = `${year}-03`;
     const result = await pool.query(`SELECT (
       EXISTS(SELECT 1 FROM monthly_schedules WHERE month=$1) OR
+      EXISTS(SELECT 1 FROM monthly_report_months WHERE month=$1) OR
       EXISTS(SELECT 1 FROM monthly_evaluations WHERE month=$1) OR
       EXISTS(SELECT 1 FROM evaluations WHERE date >= ($1||'-01')::date AND date < (($1||'-01')::date + interval '1 month'))
     ) AS used`, [month]);
@@ -46,6 +47,8 @@ try {
   const futureMonth = await unusedMonth(2090);
   const a = await request("/employees", "POST", { name: "Monthly regression A", shift: "morning" }, 201);
   employeeIds.push(a.id);
+  const b = await request("/employees", "POST", { name: "Monthly regression B", shift: "night" }, 201);
+  employeeIds.push(b.id);
   let future = await request(`/schedules?month=${futureMonth}`);
   future.employees.find(e => e.employeeId === a.id).weeklyDaysOff = [5, 6];
   future.employees.find(e => e.employeeId === a.id).overrides = [{ day: 1, assignment: "vacation" }];
@@ -54,13 +57,13 @@ try {
   const past = await request(`/schedules?month=${pastMonth}`);
   await request(`/schedules/${pastMonth}`, "PUT", payload(past));
   ownMonths.push(pastMonth);
-  const b = await request("/employees", "POST", { name: "Monthly regression B", shift: "night" }, 201);
-  employeeIds.push(b.id);
+  const c = await request("/employees", "POST", { name: "Monthly regression C", shift: "night" }, 201);
+  employeeIds.push(c.id);
   const synced = await request(`/schedules?month=${futureMonth}`);
-  assert.ok(synced.employees.some(e => e.employeeId === b.id), "New employee auto-added to saved upcoming schedule.");
+  assert.ok(synced.employees.some(e => e.employeeId === c.id), "New employee auto-added to saved upcoming schedule.");
   assert.deepEqual(synced.employees.find(e => e.employeeId === a.id).weeklyDaysOff, [5, 6]);
   assert.equal(synced.employees.find(e => e.employeeId === a.id).overrides[0].assignment, "vacation");
-  assert.ok(!(await request(`/schedules?month=${pastMonth}`)).employees.some(e => e.employeeId === b.id), "Past roster unchanged.");
+  assert.ok(!(await request(`/schedules?month=${pastMonth}`)).employees.some(e => e.employeeId === c.id), "Past roster unchanged.");
   await daily(a.id, `${currentMonth}-01`, 2, 10);
   await daily(a.id, `${currentMonth}-02`, 4, 30);
   await daily(a.id, `${pastMonth}-01`, 2, 10);
@@ -146,7 +149,10 @@ try {
   assert.deepEqual(rawAfter.rows, rawBefore.rows, "Original daily records were never edited, migrated or deleted.");
   console.log("PASS: single monthly upsert, count-only Tasks/Tickets, legacy monthly aggregation and replacement, archived data retention, month/role guards, automatic roster add/remove and unchanged originals.");
 } finally {
-  for (const month of ownMonths) await pool.query("DELETE FROM monthly_schedules WHERE month=$1", [month]);
+  for (const month of ownMonths) {
+    await pool.query("DELETE FROM monthly_schedules WHERE month=$1", [month]);
+    await pool.query("DELETE FROM monthly_report_months WHERE month=$1", [month]);
+  }
   if (employeeIds.length) {
     await pool.query("DELETE FROM monthly_evaluations WHERE employee_id=ANY($1)", [employeeIds]);
     await pool.query("DELETE FROM evaluations WHERE employee_id=ANY($1)", [employeeIds]);

@@ -2,3 +2,4 @@
 - [Historical statistics freshness](historical-statistics.md) — bounded calendar queries were chosen over aggregate caching to avoid stale out-of-band corrections.
 - [Monthly staff scheduling](monthly-scheduling.md) — three shifts with configurable hours; weekly days off belong to each employee independently.
 - [Browser test fixtures](browser-test-fixtures.md) — detached authentication helpers may be reaped; use short-lived phases with exact fixture ownership and cleanup.
+- [Historical roster privacy](historical-roster-classification.md) — first legacy classification protects supervisor scores; documented monthly titles stay frozen after promotions.

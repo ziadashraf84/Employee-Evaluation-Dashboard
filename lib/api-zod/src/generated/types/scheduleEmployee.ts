@@ -16,6 +16,8 @@ export interface ScheduleEmployee {
      * @maxLength 120
      */
   name: string;
+  /** @maxLength 120 */
+  jobPosition?: string;
   defaultShift: ScheduleEmployeeDefaultShift;
   /**
      * @maxItems 7

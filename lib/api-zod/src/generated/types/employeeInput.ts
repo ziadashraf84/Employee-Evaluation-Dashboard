@@ -13,6 +13,11 @@ export interface EmployeeInput {
      * @maxLength 120
      */
   name: string;
+  /**
+     * Free-text job position
+     * @maxLength 120
+     */
+  jobPosition?: string;
   shift: EmployeeInputShift;
   /**
      * @minimum 0

@@ -5,6 +5,26 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+/**
+ * Defaults to employees. Supervisor data requires explicit non-Viewer permission.
+ */
+export type ReportGroup = typeof ReportGroup[keyof typeof ReportGroup];
+
+
+export const ReportGroup = {
+  employees: 'employees',
+  supervisors: 'supervisors',
+} as const;
+
+export type EvaluationGroup = typeof EvaluationGroup[keyof typeof EvaluationGroup];
+
+
+export const EvaluationGroup = {
+  employee: 'employee',
+  supervisor: 'supervisor',
+  lead: 'lead',
+} as const;
+
 export type AccessRole = typeof AccessRole[keyof typeof AccessRole];
 
 
@@ -54,6 +74,7 @@ export interface AccessPermissions {
   deleteEvaluations: boolean;
   viewReports: boolean;
   exportReports: boolean;
+  viewSupervisorEvaluations: boolean;
 }
 
 export interface CurrentAccess {
@@ -94,6 +115,11 @@ export interface EmployeeInput {
      * @maxLength 120
      */
   name: string;
+  /**
+     * Free-text job position
+     * @maxLength 120
+     */
+  jobPosition?: string;
   shift: EmployeeInputShift;
   /**
      * @minimum 0
@@ -117,10 +143,13 @@ export interface MonthlyStatistic {
 
 export type Employee = EmployeeInput & {
   id: number;
+  jobPosition: string;
+  evaluationGroup: EvaluationGroup;
 };
 
 export interface EvaluationInput {
   employeeId: number;
+  group?: ReportGroup;
   /**
      * Selected report month; defaults to the current Riyadh month. Current and previous months may be edited; future months are rejected.
      * @pattern ^\d{4}-(0[1-9]|1[0-2])$
@@ -204,6 +233,14 @@ export interface Report {
   today: string;
   currentMonth: string;
   month: string;
+  group: ReportGroup;
+  /**
+     * Limits of reconstructed pre-snapshot rosters
+     * @nullable
+     */
+  historicalNotice: string | null;
+  /** Names and job positions only */
+  leaders: Employee[];
   employees: Employee[];
   evaluations: Evaluation[];
 }
@@ -266,6 +303,8 @@ export interface ScheduleEmployee {
      * @maxLength 120
      */
   name: string;
+  /** @maxLength 120 */
+  jobPosition?: string;
   defaultShift: ScheduleEmployeeDefaultShift;
   /**
      * @maxItems 7
@@ -304,6 +343,7 @@ month: string;
 
 export type GetStatisticsParams = {
 range?: GetStatisticsRange;
+group?: ReportGroup;
 };
 
 export type GetStatisticsRange = typeof GetStatisticsRange[keyof typeof GetStatisticsRange];
@@ -320,6 +360,7 @@ month?: string;
 date?: string;
 includeArchived?: GetReportIncludeArchived;
 shift?: GetReportShift;
+group?: ReportGroup;
 };
 
 export type GetReportIncludeArchived = typeof GetReportIncludeArchived[keyof typeof GetReportIncludeArchived];
@@ -346,6 +387,7 @@ export type GetReportDatesParams = {
  */
 month: string;
 shift?: GetReportDatesShift;
+group?: ReportGroup;
 };
 
 export type GetReportDatesShift = typeof GetReportDatesShift[keyof typeof GetReportDatesShift];

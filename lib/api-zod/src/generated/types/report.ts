@@ -7,11 +7,20 @@
  */
 import type { Employee } from './employee';
 import type { Evaluation } from './evaluation';
+import type { ReportGroup } from './reportGroup';
 
 export interface Report {
   today: string;
   currentMonth: string;
   month: string;
+  group: ReportGroup;
+  /**
+     * Limits of reconstructed pre-snapshot rosters
+     * @nullable
+     */
+  historicalNotice: string | null;
+  /** Names and job positions only */
+  leaders: Employee[];
   employees: Employee[];
   evaluations: Evaluation[];
 }

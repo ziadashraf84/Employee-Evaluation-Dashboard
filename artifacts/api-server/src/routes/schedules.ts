@@ -1,14 +1,16 @@
 import { Router, type IRouter } from "express";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { db, employeesTable, monthlySchedulesTable } from "@workspace/db";
+import { db, employeesTable, monthlySchedulesTable, monthlyReportRostersTable } from "@workspace/db";
 import {
   GetMonthlyScheduleQueryParams, GetMonthlyScheduleResponse,
   SaveMonthlyScheduleParams, SaveMonthlyScheduleBody, SaveMonthlyScheduleResponse,
+  type ScheduleEmployee,
 } from "@workspace/api-zod";
 import { requirePermission } from "../middlewares/access";
 import { scheduleMonthDays, scheduleValidationError } from "../lib/schedule-validation";
 import { reconcileScheduleRoster } from "../lib/schedule-roster";
 import { riyadhDate } from "../lib/monthly-performance";
+import { lockRoster, type RosterTransaction } from "../lib/report-roster";
 
 const router: IRouter = Router();
 const defaultShifts = [
@@ -16,6 +18,25 @@ const defaultShifts = [
   { key: "evening", startTime: "16:00", endTime: "00:00" },
   { key: "night", startTime: "00:00", endTime: "08:00" },
 ];
+
+async function withJobPositions(
+  session: Pick<RosterTransaction, "select">, month: string, employees: ScheduleEmployee[], previous: ScheduleEmployee[] = employees,
+) {
+  const historical = month < riyadhDate().slice(0, 7);
+  const previousById = new Map(previous.map(row => [row.employeeId, row]));
+  const snapshots = historical ? await session.select().from(monthlyReportRostersTable).where(eq(monthlyReportRostersTable.month, month)) : [];
+  const snapshotById = new Map(snapshots.map(row => [row.employeeId, row]));
+  const records = employees.length ? await session.select().from(employeesTable)
+    .where(inArray(employeesTable.id, employees.map(row => row.employeeId))) : [];
+  const byId = new Map(records.map(row => [row.id, row]));
+  return employees.map(row => ({
+    ...row,
+    // Position is employee metadata, not a schedule-edit privilege. Never trust
+    // a submitted position to reclassify a historical employee.
+    jobPosition: (historical ? previousById.get(row.employeeId)?.jobPosition || snapshotById.get(row.employeeId)?.jobPosition : undefined)
+      ?? byId.get(row.employeeId)?.jobPosition ?? "",
+  }));
+}
 
 router.get("/schedules", async (req, res): Promise<void> => {
   res.setHeader("Cache-Control", "no-store, private");
@@ -35,6 +56,7 @@ router.get("/schedules", async (req, res): Promise<void> => {
         .orderBy(employeesTable.sortOrder, employeesTable.id);
       schedule.employees = reconcileScheduleRoster(active, schedule.employees);
     }
+    schedule.employees = await withJobPositions(db, month, schedule.employees);
     res.json(schedule);
     return;
   }
@@ -44,6 +66,7 @@ router.get("/schedules", async (req, res): Promise<void> => {
     month, revision: 0, updatedAt: null, shifts: defaultShifts,
     employees: active.map(employee => ({
       employeeId: employee.id, name: employee.name, defaultShift: employee.shift,
+      jobPosition: employee.jobPosition,
       weeklyDaysOff: [], overrides: [],
     })),
   }));
@@ -61,6 +84,7 @@ router.put("/schedules/:month", requirePermission("editSchedules"), async (req, 
   if (error) { res.status(400).json({ error }); return; }
   const { revision, shifts, employees } = body.data;
   const result = await db.transaction(async tx => {
+    await lockRoster(tx);
     const [previous] = await tx.select().from(monthlySchedulesTable).where(eq(monthlySchedulesTable.month, month));
     if ((previous?.revision ?? 0) !== revision) return { kind: "conflict" as const };
     const previousData = previous ? GetMonthlyScheduleResponse.parse({
@@ -75,7 +99,8 @@ router.put("/schedules/:month", requirePermission("editSchedules"), async (req, 
     if (ids.some(id => !allowed.has(id) && !previousIds.has(id))) return { kind: "invalid" as const };
     const active = liveRoster ? await tx.select().from(employeesTable).where(eq(employeesTable.archived, false))
       .orderBy(employeesTable.sortOrder, employeesTable.id) : [];
-    const configuration = { shifts, employees: liveRoster ? reconcileScheduleRoster(active, employees) : employees };
+    const positioned = await withJobPositions(tx, month, employees, previousData?.employees ?? []);
+    const configuration = { shifts, employees: liveRoster ? reconcileScheduleRoster(active, positioned) : positioned };
     const [saved] = previous
       ? await tx.update(monthlySchedulesTable).set({
         configuration, revision: sql`${monthlySchedulesTable.revision} + 1`, updatedAt: new Date(),

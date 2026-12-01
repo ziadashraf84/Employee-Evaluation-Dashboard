@@ -1,4 +1,4 @@
-import { CRITERIA, fmt, totals, type Row } from '@/lib/perf';
+import { CRITERIA, fmt, isLeader, totals, type Row } from '@/lib/perf';
 import { cn } from '@/lib/utils';
 import { ShiftBadge } from './shift-badge';
 
@@ -9,7 +9,7 @@ function scoreTone(s: number | null) {
   return 'text-primary';
 }
 
-export function ReportTable({ rows, onPick }: { rows: Row[]; onPick?: (id: number) => void }) {
+export function ReportTable({ rows, onPick, personLabel = 'Employee' }: { rows: Row[]; onPick?: (id: number) => void; personLabel?: string }) {
   const t = totals(rows);
   const dash = <span className="text-muted-foreground/70">—</span>;
   return (
@@ -19,7 +19,7 @@ export function ReportTable({ rows, onPick }: { rows: Row[]; onPick?: (id: numbe
           <thead>
             <tr className="bg-[hsl(210_52%_17%)] text-[hsl(40_30%_94%)] text-[11.5px]">
               <th className="px-2 py-2 w-8">#</th>
-              <th className="px-3 py-2 text-left min-w-[180px] sticky left-0 bg-[hsl(210_52%_17%)] z-10">Employee</th>
+              <th className="px-3 py-2 text-left min-w-[180px] sticky left-0 bg-[hsl(210_52%_17%)] z-10">{personLabel}</th>
               <th className="px-2 py-2">Shift</th>
               <th className="px-2 py-2">Tasks<div className="text-[9px] opacity-60 font-normal">total</div></th>
               <th className="px-2 py-2">Tickets<div className="text-[9px] opacity-60 font-normal">total</div></th>
@@ -37,10 +37,13 @@ export function ReportTable({ rows, onPick }: { rows: Row[]; onPick?: (id: numbe
                 style={{ animationDelay: `${Math.min(i, 20) * 18}ms` }}
                 onClick={() => onPick?.(r.employee.id)}
                 data-testid={`row-employee-${r.employee.id}`}
-                title={onPick ? 'Click to load this employee into the monthly evaluation form' : undefined}
+                title={onPick ? 'Click to load into the monthly evaluation form' : undefined}
               >
                 <td className="num text-center text-muted-foreground px-2">{i + 1}</td>
-                <td className="px-3 py-1.5 font-medium sticky left-0 bg-card z-[1]">{r.employee.name}</td>
+                <td className={cn('px-3 py-1.5 sticky left-0 bg-card z-[1] leading-tight', isLeader(r.employee) ? 'font-bold' : 'font-medium')}>
+                  {r.employee.name}
+                  {r.employee.jobPosition && <span className={cn('block text-[11px]', isLeader(r.employee) ? 'font-bold' : 'font-normal text-muted-foreground')} data-testid={`text-position-${r.employee.id}`}>{r.employee.jobPosition}</span>}
+                </td>
                 <td className="text-center px-1"><ShiftBadge shift={r.employee.shift} /></td>
                 <td className="num text-center">{r.tasks ?? dash}</td>
                 <td className="num text-center">{r.tickets ?? dash}</td>
