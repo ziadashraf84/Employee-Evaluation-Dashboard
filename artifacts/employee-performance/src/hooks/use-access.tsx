@@ -5,7 +5,7 @@ export type AccessValue = { user: AccessUser; permissions: AccessPermissions };
 
 const NONE: AccessPermissions = {
   manageUsers: false, editEmployees: false, editSchedules: false, writeEvaluations: false,
-  deleteEvaluations: false, viewReports: false, exportReports: false,
+  deleteEvaluations: false, viewReports: false, exportReports: false, viewSupervisorEvaluations: false,
 };
 
 const Ctx = createContext<AccessValue | null>(null);

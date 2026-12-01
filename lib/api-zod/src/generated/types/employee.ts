@@ -6,7 +6,10 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { EmployeeInput } from './employeeInput';
+import type { EvaluationGroup } from './evaluationGroup';
 
 export type Employee = EmployeeInput & {
   id: number;
+  jobPosition: string;
+  evaluationGroup: EvaluationGroup;
 };

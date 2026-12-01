@@ -11,6 +11,7 @@ export function permissionsFor(role: AppRole) {
     deleteEvaluations: manager,
     viewReports: known,
     exportReports: known,
+    viewSupervisorEvaluations: known && role !== "viewer",
   };
 }
 export type Permission = keyof ReturnType<typeof permissionsFor>;

@@ -67,12 +67,12 @@ export function buildScheduleCsv(s: MonthlySchedule) {
     ...SHIFT_KEYS.map((k) => { const sh = shiftOf(s, k); return [`${ASSIGN_META[k].label} (${ASSIGN_META[k].code})`, hoursLabel(sh), `${shiftDuration(sh)} h`]; }),
     ['Legend', ...Object.values(ASSIGN_META).map((m) => `${m.code} = ${m.label}`)],
     [],
-    ['Shift group', 'Employee', 'Hours', 'Weekly days off', ...days.map((d) => `${d.day} ${WEEKDAYS[d.dow]}`)],
+    ['Shift group', 'Employee', 'Job position', 'Hours', 'Weekly days off', ...days.map((d) => `${d.day} ${WEEKDAYS[d.dow]}`)],
   ];
   for (const k of SHIFT_KEYS) {
     for (const e of s.employees.filter((x) => x.defaultShift === k)) {
       lines.push([
-        ASSIGN_META[k].label, e.name, hoursLabel(shiftOf(s, k)),
+        ASSIGN_META[k].label, e.name, e.jobPosition ?? '', hoursLabel(shiftOf(s, k)),
         e.weeklyDaysOff.length ? [...e.weeklyDaysOff].sort().map((d) => WEEKDAYS[d]).join(' ') : 'None',
         ...days.map((d) => ASSIGN_META[assignmentFor(e, d.day, d.dow).a].code),
       ]);
@@ -94,9 +94,11 @@ export function reconcileRoster(s: MonthlySchedule, active: Employee[]): Monthly
   const existing = new Map(s.employees.map((e) => [e.employeeId, e]));
   const employees = active.map((e) => {
     const old = existing.get(e.id);
+    const pos = e.jobPosition ?? '';
+    // Keep the configured pattern and unsaved edits; only refresh identity fields from the live list.
     return old
-      ? old.name === e.name ? old : { ...old, name: e.name }
-      : { employeeId: e.id, name: e.name, defaultShift: e.shift, weeklyDaysOff: [], overrides: [] };
+      ? old.name === e.name && (old.jobPosition ?? '') === pos ? old : { ...old, name: e.name, jobPosition: pos }
+      : { employeeId: e.id, name: e.name, jobPosition: pos, defaultShift: e.shift, weeklyDaysOff: [], overrides: [] };
   });
   if (employees.length === s.employees.length && employees.every((e, i) => e === s.employees[i])) return s;
   return { ...s, employees };

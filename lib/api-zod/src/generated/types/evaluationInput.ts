@@ -5,9 +5,11 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ReportGroup } from './reportGroup';
 
 export interface EvaluationInput {
   employeeId: number;
+  group?: ReportGroup;
   /**
      * Selected report month; defaults to the current Riyadh month. Current and previous months may be edited; future months are rejected.
      * @pattern ^\d{4}-(0[1-9]|1[0-2])$

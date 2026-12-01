@@ -1,6 +1,7 @@
 import { requestPrint } from '@/lib/analytics';
-import { useMemo, useState } from 'react';
-import { Link } from 'wouter';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearch } from 'wouter';
+import { usePermissions } from '@/hooks/use-access';
 import { useGetStatistics, getGetStatisticsQueryKey } from '@workspace/api-client-react';
 import { Archive, ArrowLeft, BarChart3, CalendarRange, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -8,7 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorPanel, TableSkeleton } from '@/components/states';
 import { HBarChart } from '@/components/hbar-chart';
 import { nextStatisticsRefresh, statisticsRangeStart } from '@/lib/statistics-period';
-import { fmt, monthLabel, riyadhToday } from '@/lib/perf';
+import { allowedGroup, fmt, groupQs, monthLabel, parseGroup, riyadhToday } from '@/lib/perf';
 import { cn } from '@/lib/utils';
 
 type Range = '6' | '12' | 'all';
@@ -30,7 +31,14 @@ function Card({ label, value, sub, id }: { label: string; value: string; sub?: s
 
 export default function StatisticsPage() {
   const [range, setRange] = useState<Range>('12');
-  const params = { range };
+  const canSup = usePermissions().viewSupervisorEvaluations;
+  const qGroup = parseGroup(new URLSearchParams(useSearch()).get('group'));
+  const [groupRaw, setGroup] = useState(qGroup);
+  useEffect(() => { setGroup(qGroup); }, [qGroup]);
+  const group = allowedGroup(groupRaw, canSup);
+  const sup = group === 'supervisors';
+  const reportPath = sup ? '/supervisors' : '/report';
+  const params = { range, group };
   const stats = useGetStatistics(params, { query: {
     queryKey: getGetStatisticsQueryKey(params),
     refetchInterval: () => nextStatisticsRefresh(),
@@ -51,13 +59,23 @@ export default function StatisticsPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <Link href="/report" className="no-print inline-flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground" data-testid="link-back-report">
+          <Link href={reportPath} className="no-print inline-flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground" data-testid="link-back-report">
             <ArrowLeft className="size-3.5" /> Monthly report
           </Link>
-          <h1 className="font-display text-2xl md:text-3xl font-bold">Previous months statistics</h1>
+          <h1 className="font-display text-2xl md:text-3xl font-bold">{sup ? 'Supervisor statistics' : 'Previous months statistics'}</h1>
           <p className="text-sm text-muted-foreground">Completed calendar months with recorded evaluations only. {rangeLabel}</p>
         </div>
         <div className="no-print flex flex-wrap items-center gap-2">
+          {canSup && (
+            <div className="flex rounded-md border bg-card p-0.5" role="group" aria-label="Evaluation group">
+              {(['employees', 'supervisors'] as const).map((g) => (
+                <button key={g} type="button" onClick={() => setGroup(g)} aria-pressed={group === g} data-testid={`button-group-${g}`}
+                  className={cn('rounded px-3 py-1.5 text-sm transition-all', group === g ? 'bg-[hsl(var(--sidebar))] text-[hsl(var(--sidebar-foreground))] shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
+                  {g === 'employees' ? 'Employees' : 'Supervisors'}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="flex rounded-md border bg-card p-0.5">
             {RANGES.map((r) => (
               <button
@@ -87,7 +105,7 @@ export default function StatisticsPage() {
           <CalendarRange className="size-9 mx-auto text-primary" />
           <div className="font-display text-lg font-semibold mt-2">No completed months yet</div>
           <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">
-            Statistics appear once a calendar month with recorded evaluations has ended. The current month stays on the <Link href="/report" className="text-primary underline" data-testid="link-empty-report">monthly report</Link> until then.
+            Statistics appear once a calendar month with recorded evaluations has ended. The current month stays on the <Link href={reportPath} className="text-primary underline" data-testid="link-empty-report">monthly report</Link> until then.
           </p>
         </div>
       ) : (
@@ -105,7 +123,7 @@ export default function StatisticsPage() {
               <h2 className="font-display font-semibold">Average score by month (%)</h2>
               <span className="text-[11px] text-muted-foreground">Newest first, axis 0 to 100</span>
             </div>
-            <HBarChart items={list.map((s) => ({ id: s.month, label: monthLabel(s.month), sub: `${s.evaluatedEmployees} employees · ${s.evaluations} evaluations`, value: s.averageScore }))} />
+            <HBarChart items={list.map((s) => ({ id: s.month, label: monthLabel(s.month), sub: `${s.evaluatedEmployees} ${sup ? 'supervisors' : 'employees'} · ${s.evaluations} evaluations`, value: s.averageScore }))} />
           </div>
 
           <div className="rounded-lg border bg-card print-flat">
@@ -117,7 +135,7 @@ export default function StatisticsPage() {
               <thead>
                 <tr className="bg-[hsl(210_52%_17%)] text-[hsl(40_30%_94%)] text-[11.5px]">
                   <th className="py-2 text-left">Month</th><th>Average score %</th><th>Change (pts)</th>
-                  <th>Employees evaluated</th><th>Evaluations</th><th>Tasks / tickets</th><th className="no-print">Open</th>
+                  <th>{sup ? 'Supervisors evaluated' : 'Employees evaluated'}</th><th>Evaluations</th><th>Tasks / tickets</th><th className="no-print">Open</th>
                 </tr>
               </thead>
               <tbody>
@@ -133,8 +151,8 @@ export default function StatisticsPage() {
                       <td className="c num">{s.evaluations}</td>
                       <td className="c num">{s.tasks} / {s.tickets}</td>
                       <td className="c no-print whitespace-nowrap">
-                        <Link href={`/report?month=${s.month}`} className="inline-flex items-center gap-1 text-[12px] text-primary hover:underline me-3" data-testid={`link-report-${s.month}`}><BarChart3 className="size-3.5" /> Report</Link>
-                        <Link href={`/history?month=${s.month}`} className="inline-flex items-center gap-1 text-[12px] text-primary hover:underline" data-testid={`link-archive-${s.month}`}><Archive className="size-3.5" /> Archive</Link>
+                        <Link href={`${reportPath}?month=${s.month}`} className="inline-flex items-center gap-1 text-[12px] text-primary hover:underline me-3" data-testid={`link-report-${s.month}`}><BarChart3 className="size-3.5" /> Report</Link>
+                        <Link href={`/history?${groupQs(s.month, group)}`} className="inline-flex items-center gap-1 text-[12px] text-primary hover:underline" data-testid={`link-archive-${s.month}`}><Archive className="size-3.5" /> Archive</Link>
                       </td>
                     </tr>
                   );
@@ -145,8 +163,8 @@ export default function StatisticsPage() {
           {sel && (
             <div className="no-print flex flex-wrap items-center gap-2 rounded-md border bg-secondary px-3 py-2 text-sm" data-testid="text-selected-month">
               Selected: <b>{monthLabel(sel.month)}</b>
-              <Link href={`/report?month=${sel.month}`} className="ms-auto text-primary underline" data-testid="link-selected-report">Open monthly report</Link>
-              <Link href={`/history?month=${sel.month}`} className="text-primary underline" data-testid="link-selected-archive">Open archive</Link>
+              <Link href={`${reportPath}?month=${sel.month}`} className="ms-auto text-primary underline" data-testid="link-selected-report">Open monthly report</Link>
+              <Link href={`/history?${groupQs(sel.month, group)}`} className="text-primary underline" data-testid="link-selected-archive">Open archive</Link>
             </div>
           )}
         </>

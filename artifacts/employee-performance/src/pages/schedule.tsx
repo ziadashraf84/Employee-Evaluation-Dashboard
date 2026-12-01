@@ -12,7 +12,7 @@ import { ExportActions } from '@/components/export-actions';
 import { ErrorPanel, TableSkeleton } from '@/components/states';
 import { usePermissions } from '@/hooks/use-access';
 import { useToast } from '@/hooks/use-toast';
-import { dateTimeLabel, errMsg, monthLabel, riyadhToday, shiftMonth } from '@/lib/perf';
+import { dateTimeLabel, errMsg, leadershipOf, monthLabel, riyadhToday, shiftMonth } from '@/lib/perf';
 import {
   ASSIGN_META, SHIFT_KEYS, WEEKDAYS, assignmentFor, baseAssignment, buildScheduleCsv, crossesMidnight, hoursLabel,
   monthDays, normalize, reconcileRoster, shiftDuration, shiftHoursValid, shiftOf, type Assignment, type ShiftKey,
@@ -139,7 +139,7 @@ export default function SchedulePage() {
 
   const addMissing = () => update((s) => ({
     ...s,
-    employees: [...s.employees, ...missing.map((e) => ({ employeeId: e.id, name: e.name, defaultShift: e.shift, weeklyDaysOff: [], overrides: [] }))],
+    employees: [...s.employees, ...missing.map((e) => ({ employeeId: e.id, name: e.name, jobPosition: e.jobPosition ?? '', defaultShift: e.shift, weeklyDaysOff: [], overrides: [] }))],
   }));
 
   const hoursOk = !!draft && draft.shifts.every(shiftHoursValid);
@@ -325,7 +325,10 @@ export default function SchedulePage() {
                         <tr key={e.employeeId} data-testid={`row-schedule-${e.employeeId}`}>
                           <td className="sticky left-0 z-10 bg-card px-2 py-1">
                             <div className="flex items-center gap-1">
-                              <span className="font-medium truncate max-w-[150px]" title={e.name}>{e.name}</span>
+                              <span className={cn('truncate max-w-[150px] leading-tight', leadershipOf(e.jobPosition) ? 'font-bold' : 'font-medium')} title={e.jobPosition ? `${e.name} · ${e.jobPosition}` : e.name} data-testid={`text-schedule-name-${e.employeeId}`}>
+                                {e.name}
+                                {e.jobPosition && <span className={cn('block text-[10px] truncate', leadershipOf(e.jobPosition) ? 'font-bold text-foreground' : 'font-normal text-muted-foreground')}>{e.jobPosition}</span>}
+                              </span>
                               {canEdit && <button onClick={() => setEditing(e.employeeId)} disabled={locked} className="ms-auto rounded p-0.5 hover:bg-muted" aria-label={`Configure ${e.name}`} data-testid={`button-config-${e.employeeId}`}><Settings2 className="size-3.5" /></button>}
                             </div>
                           </td>
@@ -464,7 +467,7 @@ function PrintRoster({ draft, days, groups }: { draft: MonthlySchedule; days: { 
             <tbody>
               {list.map((e) => (
                 <tr key={e.employeeId}>
-                  <td>{e.name}</td>
+                  <td style={leadershipOf(e.jobPosition) ? { fontWeight: 700 } : undefined}>{e.name}{e.jobPosition ? ` · ${e.jobPosition}` : ''}</td>
                   {days.map((d) => { const { a } = assignmentFor(e, d.day, d.dow); return <td key={d.day} className={cn('c', ASSIGN_META[a].cls)}>{ASSIGN_META[a].code}</td>; })}
                 </tr>
               ))}

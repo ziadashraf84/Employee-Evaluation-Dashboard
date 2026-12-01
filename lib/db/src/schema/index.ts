@@ -22,3 +22,5 @@ export * from "./evaluations";
 export * from "./access-users";
 export * from "./monthly-schedules";
 export * from "./monthly-evaluations";
+export * from "./monthly-report-months";
+export * from "./monthly-report-rosters";

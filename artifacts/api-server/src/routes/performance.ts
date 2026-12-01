@@ -1,14 +1,14 @@
 import { Router, type IRouter } from "express";
-import { and, eq, gte, lt, inArray, desc, sql } from "drizzle-orm";
-import { db, employeesTable, evaluationsTable } from "@workspace/db";
+import { and, eq, sql } from "drizzle-orm";
+import { db, employeesTable } from "@workspace/db";
 import {
   CreateEmployeeBody, UpdateEmployeeBody, UpdateEmployeeParams, DeleteEmployeeParams,
   ListEmployeesResponse, CreateEmployeeResponse, UpdateEmployeeResponse,
   ReorderEmployeesBody, ReorderEmployeesResponse,
-  GetReportDatesQueryParams, GetReportDatesResponse,
 } from "@workspace/api-zod";
 import { requirePermission } from "../middlewares/access";
-import { offsetMonth } from "../lib/performance-periods";
+import { riyadhDate } from "../lib/monthly-performance";
+import { employeeResponse, prepareEmployeeMutation, ensureReportRoster, classifyUnrecordedHistory } from "../lib/report-roster";
 
 const router: IRouter = Router();
 
@@ -31,20 +31,23 @@ router.put("/employees/order", requirePermission("editEmployees"), async (req, r
     res.status(400).json({ error: "Supply each active employee exactly once." }); return;
   }
   const result = await db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(884822)`);
+    const month = riyadhDate().slice(0, 7);
+    await prepareEmployeeMutation(tx, month);
     const active = await tx.select().from(employeesTable).where(eq(employeesTable.archived, false));
     const ids = parsed.data.employeeIds;
     const requested = new Set(ids);
     if (ids.length !== active.length || active.some(e => !requested.has(e.id))) return null;
     await applyOrder(tx, ids, active);
+    await ensureReportRoster(tx, month, month);
     return tx.select().from(employeesTable).where(eq(employeesTable.archived, false)).orderBy(employeesTable.sortOrder, employeesTable.id);
   });
   if (!result) { res.status(400).json({ error: "The employee list changed. Refresh and try again." }); return; }
-  res.json(ReorderEmployeesResponse.parse(result));
+  res.json(ReorderEmployeesResponse.parse(result.map(employeeResponse)));
 });
 router.get("/employees", async (_req, res): Promise<void> => {
   res.setHeader("Cache-Control", "no-store");
-  res.json(ListEmployeesResponse.parse(await db.select().from(employeesTable).where(eq(employeesTable.archived, false)).orderBy(employeesTable.sortOrder, employeesTable.id)));
+  const employees = await db.select().from(employeesTable).where(eq(employeesTable.archived, false)).orderBy(employeesTable.sortOrder, employeesTable.id);
+  res.json(ListEmployeesResponse.parse(employees.map(employeeResponse)));
 });
 router.post("/employees", requirePermission("editEmployees"), async (req, res): Promise<void> => {
   const parsed = CreateEmployeeBody.safeParse(req.body);
@@ -52,22 +55,25 @@ router.post("/employees", requirePermission("editEmployees"), async (req, res): 
     res.status(400).json({ error: "Enter a valid employee name, shift and position." }); return;
   }
   const employee = await db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(884822)`);
+    const month = riyadhDate().slice(0, 7);
+    await prepareEmployeeMutation(tx, month);
     const active = await tx.select().from(employeesTable).where(eq(employeesTable.archived, false)).orderBy(employeesTable.sortOrder, employeesTable.id);
     const position = Math.min(parsed.data.sortOrder ?? active.length, active.length);
     const appending = position === active.length;
     // Archiving can leave gaps. Append after the last stored position without
     // renumbering existing employees or introducing a tie.
     const sortOrder = appending ? (active.at(-1)?.sortOrder ?? -1) + 1 : position;
-    const [created] = await tx.insert(employeesTable).values({ ...parsed.data, name: parsed.data.name.trim(), sortOrder }).returning();
+    const [created] = await tx.insert(employeesTable).values({ ...parsed.data, name: parsed.data.name.trim(), jobPosition: parsed.data.jobPosition?.trim() ?? "", sortOrder }).returning();
     if (!appending) {
       const ids = active.map(e => e.id);
       ids.splice(position, 0, created.id);
       await applyOrder(tx, ids, [...active, created]);
     }
-    return created;
+    await ensureReportRoster(tx, month, month);
+    const [ordered] = await tx.select().from(employeesTable).where(eq(employeesTable.id, created.id));
+    return ordered;
   });
-  res.status(201).json(CreateEmployeeResponse.parse(employee));
+  res.status(201).json(CreateEmployeeResponse.parse(employeeResponse(employee)));
 });
 router.put("/employees/:id", requirePermission("editEmployees"), async (req, res): Promise<void> => {
   const params = UpdateEmployeeParams.safeParse(req.params);
@@ -76,14 +82,20 @@ router.put("/employees/:id", requirePermission("editEmployees"), async (req, res
     res.status(400).json({ error: "Invalid employee details." }); return;
   }
   const employee = await db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(884822)`);
+    const month = riyadhDate().slice(0, 7);
+    await prepareEmployeeMutation(tx, month);
     const active = await tx.select().from(employeesTable).where(eq(employeesTable.archived, false)).orderBy(employeesTable.sortOrder, employeesTable.id);
     const previousPosition = active.findIndex(e => e.id === params.data.id);
     if (previousPosition === -1) return null;
     const position = Math.min(parsed.data.sortOrder ?? previousPosition, active.length - 1);
     const moving = position !== previousPosition;
+    const jobPosition = parsed.data.jobPosition?.trim() ?? active[previousPosition].jobPosition;
+    if (!active[previousPosition].jobPosition && jobPosition) {
+      await classifyUnrecordedHistory(tx, params.data.id, jobPosition);
+    }
     const [updated] = await tx.update(employeesTable).set({
       name: parsed.data.name.trim(), shift: parsed.data.shift,
+      jobPosition,
       ...(moving ? { sortOrder: position } : {}),
     }).where(eq(employeesTable.id, params.data.id)).returning();
     if (moving) {
@@ -91,17 +103,22 @@ router.put("/employees/:id", requirePermission("editEmployees"), async (req, res
       ids.splice(position, 0, updated.id);
       await applyOrder(tx, ids, active.map(e => e.id === updated.id ? updated : e));
     }
-    return updated;
+    await ensureReportRoster(tx, month, month);
+    const [ordered] = await tx.select().from(employeesTable).where(eq(employeesTable.id, updated.id));
+    return ordered;
   });
   if (!employee) { res.status(404).json({ error: "Employee not found." }); return; }
-  res.json(UpdateEmployeeResponse.parse(employee));
+  res.json(UpdateEmployeeResponse.parse(employeeResponse(employee)));
 });
 router.delete("/employees/:id", requirePermission("editEmployees"), async (req, res): Promise<void> => {
   const params = DeleteEmployeeParams.safeParse(req.params);
   if (!params.success) { res.status(400).json({ error: "Invalid employee ID." }); return; }
   const deleted = await db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(884822)`);
-    return tx.update(employeesTable).set({ archived: true }).where(and(eq(employeesTable.id, params.data.id), eq(employeesTable.archived, false))).returning();
+    const month = riyadhDate().slice(0, 7);
+    await prepareEmployeeMutation(tx, month);
+    const rows = await tx.update(employeesTable).set({ archived: true }).where(and(eq(employeesTable.id, params.data.id), eq(employeesTable.archived, false))).returning();
+    await ensureReportRoster(tx, month, month);
+    return rows;
   });
   if (!deleted.length) { res.status(404).json({ error: "Employee not found." }); return; }
   res.status(204).end();
@@ -114,19 +131,5 @@ router.put("/evaluations/:id", requirePermission("writeEvaluations"), async (req
 });
 router.delete("/evaluations/:id", requirePermission("deleteEvaluations"), async (req, res): Promise<void> => {
   res.status(410).json({ error: "Original daily evaluations are retained read-only and cannot be deleted." });
-});
-router.get("/report/dates", async (req, res): Promise<void> => {
-  res.setHeader("Cache-Control", "no-store");
-  const parsed = GetReportDatesQueryParams.safeParse(req.query);
-  if (!parsed.success) { res.status(400).json({ error: "Invalid month or shift." }); return; }
-  const { month, shift } = parsed.data;
-  const dates = await db.selectDistinct({ date: evaluationsTable.date }).from(evaluationsTable)
-    .innerJoin(employeesTable, eq(employeesTable.id, evaluationsTable.employeeId))
-    .where(and(
-      gte(evaluationsTable.date, `${month}-01`),
-      lt(evaluationsTable.date, `${offsetMonth(month, 1)}-01`),
-      shift && shift !== "all" ? eq(employeesTable.shift, shift) : undefined,
-    )).orderBy(desc(evaluationsTable.date));
-  res.json(GetReportDatesResponse.parse(dates.map(row => row.date)));
 });
 export default router;

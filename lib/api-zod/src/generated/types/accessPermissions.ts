@@ -14,4 +14,5 @@ export interface AccessPermissions {
   deleteEvaluations: boolean;
   viewReports: boolean;
   exportReports: boolean;
+  viewSupervisorEvaluations: boolean;
 }

@@ -25,6 +25,8 @@ export const getMonthlyScheduleResponseOneShiftsMax = 3;
 
 export const getMonthlyScheduleResponseOneEmployeesItemNameMax = 120;
 
+export const getMonthlyScheduleResponseOneEmployeesItemJobPositionMax = 120;
+
 export const getMonthlyScheduleResponseOneEmployeesItemWeeklyDaysOffItemMin = 0;
 export const getMonthlyScheduleResponseOneEmployeesItemWeeklyDaysOffItemMax = 6;
 
@@ -48,6 +50,7 @@ export const GetMonthlyScheduleResponse = zod.object({
   "employees": zod.array(zod.object({
   "employeeId": zod.int().min(1),
   "name": zod.string().min(1).max(getMonthlyScheduleResponseOneEmployeesItemNameMax),
+  "jobPosition": zod.string().max(getMonthlyScheduleResponseOneEmployeesItemJobPositionMax).optional(),
   "defaultShift": zod.enum(['morning', 'evening', 'night']),
   "weeklyDaysOff": zod.array(zod.int().min(getMonthlyScheduleResponseOneEmployeesItemWeeklyDaysOffItemMin).max(getMonthlyScheduleResponseOneEmployeesItemWeeklyDaysOffItemMax)).max(getMonthlyScheduleResponseOneEmployeesItemWeeklyDaysOffMax),
   "overrides": zod.array(zod.object({
@@ -78,6 +81,8 @@ export const saveMonthlyScheduleBodyShiftsMax = 3;
 
 export const saveMonthlyScheduleBodyEmployeesItemNameMax = 120;
 
+export const saveMonthlyScheduleBodyEmployeesItemJobPositionMax = 120;
+
 export const saveMonthlyScheduleBodyEmployeesItemWeeklyDaysOffItemMin = 0;
 export const saveMonthlyScheduleBodyEmployeesItemWeeklyDaysOffItemMax = 6;
 
@@ -101,6 +106,7 @@ export const SaveMonthlyScheduleBody = zod.object({
   "employees": zod.array(zod.object({
   "employeeId": zod.int().min(1),
   "name": zod.string().min(1).max(saveMonthlyScheduleBodyEmployeesItemNameMax),
+  "jobPosition": zod.string().max(saveMonthlyScheduleBodyEmployeesItemJobPositionMax).optional(),
   "defaultShift": zod.enum(['morning', 'evening', 'night']),
   "weeklyDaysOff": zod.array(zod.int().min(saveMonthlyScheduleBodyEmployeesItemWeeklyDaysOffItemMin).max(saveMonthlyScheduleBodyEmployeesItemWeeklyDaysOffItemMax)).max(saveMonthlyScheduleBodyEmployeesItemWeeklyDaysOffMax),
   "overrides": zod.array(zod.object({
@@ -119,6 +125,8 @@ export const saveMonthlyScheduleResponseOneShiftsMax = 3;
 
 
 export const saveMonthlyScheduleResponseOneEmployeesItemNameMax = 120;
+
+export const saveMonthlyScheduleResponseOneEmployeesItemJobPositionMax = 120;
 
 export const saveMonthlyScheduleResponseOneEmployeesItemWeeklyDaysOffItemMin = 0;
 export const saveMonthlyScheduleResponseOneEmployeesItemWeeklyDaysOffItemMax = 6;
@@ -143,6 +151,7 @@ export const SaveMonthlyScheduleResponse = zod.object({
   "employees": zod.array(zod.object({
   "employeeId": zod.int().min(1),
   "name": zod.string().min(1).max(saveMonthlyScheduleResponseOneEmployeesItemNameMax),
+  "jobPosition": zod.string().max(saveMonthlyScheduleResponseOneEmployeesItemJobPositionMax).optional(),
   "defaultShift": zod.enum(['morning', 'evening', 'night']),
   "weeklyDaysOff": zod.array(zod.int().min(saveMonthlyScheduleResponseOneEmployeesItemWeeklyDaysOffItemMin).max(saveMonthlyScheduleResponseOneEmployeesItemWeeklyDaysOffItemMax)).max(saveMonthlyScheduleResponseOneEmployeesItemWeeklyDaysOffMax),
   "overrides": zod.array(zod.object({
@@ -174,7 +183,8 @@ export const GetCurrentAccessResponse = zod.object({
   "writeEvaluations": zod.boolean(),
   "deleteEvaluations": zod.boolean(),
   "viewReports": zod.boolean(),
-  "exportReports": zod.boolean()
+  "exportReports": zod.boolean(),
+  "viewSupervisorEvaluations": zod.boolean()
 })
 })
 
@@ -254,6 +264,8 @@ export const ReorderEmployeesBody = zod.object({
 
 export const reorderEmployeesResponseOneNameMax = 120;
 
+export const reorderEmployeesResponseOneJobPositionMax = 120;
+
 export const reorderEmployeesResponseOneSortOrderMin = 0;
 export const reorderEmployeesResponseOneSortOrderMax = 1000000;
 
@@ -261,21 +273,25 @@ export const reorderEmployeesResponseOneSortOrderMax = 1000000;
 
 export const ReorderEmployeesResponseItem = zod.object({
   "name": zod.string().min(1).max(reorderEmployeesResponseOneNameMax),
+  "jobPosition": zod.string().max(reorderEmployeesResponseOneJobPositionMax).describe('Free-text job position'),
   "shift": zod.enum(['morning', 'evening', 'night']),
   "sortOrder": zod.int().min(reorderEmployeesResponseOneSortOrderMin).max(reorderEmployeesResponseOneSortOrderMax).optional()
 }).and(zod.object({
-  "id": zod.int()
+  "id": zod.int(),
+  "jobPosition": zod.string(),
+  "evaluationGroup": zod.enum(['employee', 'supervisor', 'lead'])
 }))
 export const ReorderEmployeesResponse = zod.array(ReorderEmployeesResponseItem)
 
 
 /**
- * Filters raw evaluation dates before aggregation. Bounded ranges include one preceding calendar month for comparisons. Current Riyadh month is excluded.
+ * Filters raw evaluation dates before aggregation and joins frozen monthly rosters for group classification. Bounded ranges include one preceding comparison month. Current Riyadh month is excluded. Supervisor scope is forbidden to Viewer.
  */
 export const getStatisticsQueryRangeDefault = `12`;
 
 export const GetStatisticsQueryParams = zod.object({
-  "range": zod.enum(['6', '12', 'all']).default(getStatisticsQueryRangeDefault)
+  "range": zod.enum(['6', '12', 'all']).default(getStatisticsQueryRangeDefault),
+  "group": zod.enum(['employees', 'supervisors']).optional()
 })
 
 export const GetStatisticsResponseItem = zod.object({
@@ -291,6 +307,8 @@ export const GetStatisticsResponse = zod.array(GetStatisticsResponseItem)
 
 export const listEmployeesResponseOneNameMax = 120;
 
+export const listEmployeesResponseOneJobPositionMax = 120;
+
 export const listEmployeesResponseOneSortOrderMin = 0;
 export const listEmployeesResponseOneSortOrderMax = 1000000;
 
@@ -298,15 +316,20 @@ export const listEmployeesResponseOneSortOrderMax = 1000000;
 
 export const ListEmployeesResponseItem = zod.object({
   "name": zod.string().min(1).max(listEmployeesResponseOneNameMax),
+  "jobPosition": zod.string().max(listEmployeesResponseOneJobPositionMax).describe('Free-text job position'),
   "shift": zod.enum(['morning', 'evening', 'night']),
   "sortOrder": zod.int().min(listEmployeesResponseOneSortOrderMin).max(listEmployeesResponseOneSortOrderMax).optional()
 }).and(zod.object({
-  "id": zod.int()
+  "id": zod.int(),
+  "jobPosition": zod.string(),
+  "evaluationGroup": zod.enum(['employee', 'supervisor', 'lead'])
 }))
 export const ListEmployeesResponse = zod.array(ListEmployeesResponseItem)
 
 
 export const createEmployeeBodyNameMax = 120;
+
+export const createEmployeeBodyJobPositionMax = 120;
 
 export const createEmployeeBodySortOrderMin = 0;
 export const createEmployeeBodySortOrderMax = 1000000;
@@ -315,11 +338,14 @@ export const createEmployeeBodySortOrderMax = 1000000;
 
 export const CreateEmployeeBody = zod.object({
   "name": zod.string().min(1).max(createEmployeeBodyNameMax),
+  "jobPosition": zod.string().max(createEmployeeBodyJobPositionMax).optional().describe('Free-text job position'),
   "shift": zod.enum(['morning', 'evening', 'night']),
   "sortOrder": zod.int().min(createEmployeeBodySortOrderMin).max(createEmployeeBodySortOrderMax).optional()
 })
 
 export const createEmployeeResponseOneNameMax = 120;
+
+export const createEmployeeResponseOneJobPositionMax = 120;
 
 export const createEmployeeResponseOneSortOrderMin = 0;
 export const createEmployeeResponseOneSortOrderMax = 1000000;
@@ -328,10 +354,13 @@ export const createEmployeeResponseOneSortOrderMax = 1000000;
 
 export const CreateEmployeeResponse = zod.object({
   "name": zod.string().min(1).max(createEmployeeResponseOneNameMax),
+  "jobPosition": zod.string().max(createEmployeeResponseOneJobPositionMax).describe('Free-text job position'),
   "shift": zod.enum(['morning', 'evening', 'night']),
   "sortOrder": zod.int().min(createEmployeeResponseOneSortOrderMin).max(createEmployeeResponseOneSortOrderMax).optional()
 }).and(zod.object({
-  "id": zod.int()
+  "id": zod.int(),
+  "jobPosition": zod.string(),
+  "evaluationGroup": zod.enum(['employee', 'supervisor', 'lead'])
 }))
 
 
@@ -341,6 +370,8 @@ export const UpdateEmployeeParams = zod.object({
 
 export const updateEmployeeBodyNameMax = 120;
 
+export const updateEmployeeBodyJobPositionMax = 120;
+
 export const updateEmployeeBodySortOrderMin = 0;
 export const updateEmployeeBodySortOrderMax = 1000000;
 
@@ -348,11 +379,14 @@ export const updateEmployeeBodySortOrderMax = 1000000;
 
 export const UpdateEmployeeBody = zod.object({
   "name": zod.string().min(1).max(updateEmployeeBodyNameMax),
+  "jobPosition": zod.string().max(updateEmployeeBodyJobPositionMax).optional().describe('Free-text job position'),
   "shift": zod.enum(['morning', 'evening', 'night']),
   "sortOrder": zod.int().min(updateEmployeeBodySortOrderMin).max(updateEmployeeBodySortOrderMax).optional()
 })
 
 export const updateEmployeeResponseOneNameMax = 120;
+
+export const updateEmployeeResponseOneJobPositionMax = 120;
 
 export const updateEmployeeResponseOneSortOrderMin = 0;
 export const updateEmployeeResponseOneSortOrderMax = 1000000;
@@ -361,10 +395,13 @@ export const updateEmployeeResponseOneSortOrderMax = 1000000;
 
 export const UpdateEmployeeResponse = zod.object({
   "name": zod.string().min(1).max(updateEmployeeResponseOneNameMax),
+  "jobPosition": zod.string().max(updateEmployeeResponseOneJobPositionMax).describe('Free-text job position'),
   "shift": zod.enum(['morning', 'evening', 'night']),
   "sortOrder": zod.int().min(updateEmployeeResponseOneSortOrderMin).max(updateEmployeeResponseOneSortOrderMax).optional()
 }).and(zod.object({
-  "id": zod.int()
+  "id": zod.int(),
+  "jobPosition": zod.string(),
+  "evaluationGroup": zod.enum(['employee', 'supervisor', 'lead'])
 }))
 
 
@@ -414,6 +451,7 @@ export const saveEvaluationBodyAchievementMax = 5;
 
 export const SaveEvaluationBody = zod.object({
   "employeeId": zod.int(),
+  "group": zod.enum(['employees', 'supervisors']).optional().describe('Defaults to employees. Supervisor data requires explicit non-Viewer permission.'),
   "month": zod.string().regex(saveEvaluationBodyMonthRegExp).optional().describe('Selected report month; defaults to the current Riyadh month. Current and previous months may be edited; future months are rejected.'),
   "expectedMonth": zod.string().regex(saveEvaluationBodyExpectedMonthRegExp).optional().describe('Automatically supplied form scope; must match the selected recording month.'),
   "tasks": zod.int().min(saveEvaluationBodyTasksMin).max(saveEvaluationBodyTasksMax),
@@ -464,6 +502,7 @@ export const saveEvaluationResponseOneAchievementMax = 5;
 
 export const SaveEvaluationResponse = zod.object({
   "employeeId": zod.int(),
+  "group": zod.enum(['employees', 'supervisors']).optional().describe('Defaults to employees. Supervisor data requires explicit non-Viewer permission.'),
   "month": zod.string().regex(saveEvaluationResponseOneMonthRegExp).describe('Selected report month; defaults to the current Riyadh month. Current and previous months may be edited; future months are rejected.'),
   "expectedMonth": zod.string().regex(saveEvaluationResponseOneExpectedMonthRegExp).optional().describe('Automatically supplied form scope; must match the selected recording month.'),
   "tasks": zod.int().min(saveEvaluationResponseOneTasksMin).max(saveEvaluationResponseOneTasksMax),
@@ -525,6 +564,7 @@ export const updateEvaluationBodyAchievementMax = 5;
 
 export const UpdateEvaluationBody = zod.object({
   "employeeId": zod.int(),
+  "group": zod.enum(['employees', 'supervisors']).optional().describe('Defaults to employees. Supervisor data requires explicit non-Viewer permission.'),
   "month": zod.string().regex(updateEvaluationBodyMonthRegExp).optional().describe('Selected report month; defaults to the current Riyadh month. Current and previous months may be edited; future months are rejected.'),
   "expectedMonth": zod.string().regex(updateEvaluationBodyExpectedMonthRegExp).optional().describe('Automatically supplied form scope; must match the selected recording month.'),
   "tasks": zod.int().min(updateEvaluationBodyTasksMin).max(updateEvaluationBodyTasksMax),
@@ -575,6 +615,7 @@ export const updateEvaluationResponseOneAchievementMax = 5;
 
 export const UpdateEvaluationResponse = zod.object({
   "employeeId": zod.int(),
+  "group": zod.enum(['employees', 'supervisors']).optional().describe('Defaults to employees. Supervisor data requires explicit non-Viewer permission.'),
   "month": zod.string().regex(updateEvaluationResponseOneMonthRegExp).describe('Selected report month; defaults to the current Riyadh month. Current and previous months may be edited; future months are rejected.'),
   "expectedMonth": zod.string().regex(updateEvaluationResponseOneExpectedMonthRegExp).optional().describe('Automatically supplied form scope; must match the selected recording month.'),
   "tasks": zod.int().min(updateEvaluationResponseOneTasksMin).max(updateEvaluationResponseOneTasksMax),
@@ -630,16 +671,26 @@ export const RetiredDailyEvaluationDeleteResponse = zod.void()
 
 
 /**
- * One evaluation per employee for a selected month. Existing daily records are grouped as count totals and criterion averages unless a monthly replacement exists. Defaults to the current Riyadh month. Current reports show active employees; historical months and archive mode preserve evaluated archived employees.
+ * One evaluation per roster member for a selected month and group. Daily originals aggregate unless a monthly replacement exists. Historical names, order and job positions come from frozen monthly rosters, never today's active list. Supervisor scope is forbidden to Viewer. Lead values are never returned.
  */
 export const GetReportQueryParams = zod.object({
   "month": zod.coerce.string().optional(),
   "date": zod.coerce.string().optional(),
   "includeArchived": zod.enum(['true', 'false']).optional(),
-  "shift": zod.enum(['all', 'morning', 'evening', 'night']).optional()
+  "shift": zod.enum(['all', 'morning', 'evening', 'night']).optional(),
+  "group": zod.enum(['employees', 'supervisors']).optional()
 })
 
+export const getReportResponseLeadersItemOneNameMax = 120;
+
+export const getReportResponseLeadersItemOneJobPositionMax = 120;
+
+export const getReportResponseLeadersItemOneSortOrderMin = 0;
+export const getReportResponseLeadersItemOneSortOrderMax = 1000000;
+
 export const getReportResponseEmployeesItemOneNameMax = 120;
+
+export const getReportResponseEmployeesItemOneJobPositionMax = 120;
 
 export const getReportResponseEmployeesItemOneSortOrderMin = 0;
 export const getReportResponseEmployeesItemOneSortOrderMax = 1000000;
@@ -682,15 +733,31 @@ export const GetReportResponse = zod.object({
   "today": zod.string(),
   "currentMonth": zod.string(),
   "month": zod.string(),
+  "group": zod.enum(['employees', 'supervisors']).describe('Defaults to employees. Supervisor data requires explicit non-Viewer permission.'),
+  "historicalNotice": zod.string().nullable().describe('Limits of reconstructed pre-snapshot rosters'),
+  "leaders": zod.array(zod.object({
+  "name": zod.string().min(1).max(getReportResponseLeadersItemOneNameMax),
+  "jobPosition": zod.string().max(getReportResponseLeadersItemOneJobPositionMax).describe('Free-text job position'),
+  "shift": zod.enum(['morning', 'evening', 'night']),
+  "sortOrder": zod.int().min(getReportResponseLeadersItemOneSortOrderMin).max(getReportResponseLeadersItemOneSortOrderMax).optional()
+}).and(zod.object({
+  "id": zod.int(),
+  "jobPosition": zod.string(),
+  "evaluationGroup": zod.enum(['employee', 'supervisor', 'lead'])
+}))).describe('Names and job positions only'),
   "employees": zod.array(zod.object({
   "name": zod.string().min(1).max(getReportResponseEmployeesItemOneNameMax),
+  "jobPosition": zod.string().max(getReportResponseEmployeesItemOneJobPositionMax).describe('Free-text job position'),
   "shift": zod.enum(['morning', 'evening', 'night']),
   "sortOrder": zod.int().min(getReportResponseEmployeesItemOneSortOrderMin).max(getReportResponseEmployeesItemOneSortOrderMax).optional()
 }).and(zod.object({
-  "id": zod.int()
+  "id": zod.int(),
+  "jobPosition": zod.string(),
+  "evaluationGroup": zod.enum(['employee', 'supervisor', 'lead'])
 }))),
   "evaluations": zod.array(zod.object({
   "employeeId": zod.int(),
+  "group": zod.enum(['employees', 'supervisors']).optional().describe('Defaults to employees. Supervisor data requires explicit non-Viewer permission.'),
   "month": zod.string().regex(getReportResponseEvaluationsItemOneMonthRegExp).describe('Selected report month; defaults to the current Riyadh month. Current and previous months may be edited; future months are rejected.'),
   "expectedMonth": zod.string().regex(getReportResponseEvaluationsItemOneExpectedMonthRegExp).optional().describe('Automatically supplied form scope; must match the selected recording month.'),
   "tasks": zod.int().min(getReportResponseEvaluationsItemOneTasksMin).max(getReportResponseEvaluationsItemOneTasksMax),
@@ -721,7 +788,8 @@ export const getReportDatesQueryMonthRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2]
 
 export const GetReportDatesQueryParams = zod.object({
   "month": zod.coerce.string().regex(getReportDatesQueryMonthRegExp),
-  "shift": zod.enum(['all', 'morning', 'evening', 'night']).optional()
+  "shift": zod.enum(['all', 'morning', 'evening', 'night']).optional(),
+  "group": zod.enum(['employees', 'supervisors']).optional()
 })
 
 export const GetReportDatesResponseItem = zod.string()

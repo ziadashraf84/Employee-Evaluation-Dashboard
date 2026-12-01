@@ -912,7 +912,7 @@ export const getGetStatisticsUrl = (params?: GetStatisticsParams,) => {
 }
 
 /**
- * Filters raw evaluation dates before aggregation. Bounded ranges include one preceding calendar month for comparisons. Current Riyadh month is excluded.
+ * Filters raw evaluation dates before aggregation and joins frozen monthly rosters for group classification. Bounded ranges include one preceding comparison month. Current Riyadh month is excluded. Supervisor scope is forbidden to Viewer.
  */
 export const getStatistics = async (params?: GetStatisticsParams, options?: Parameters<typeof customFetch>[1]): Promise<MonthlyStatistic[]> => {
 
@@ -1371,7 +1371,7 @@ return customFetch<Evaluation>(getSaveEvaluationUrl(),
 
 export const getSaveEvaluationMutationKey = () => ['saveEvaluation'] as const;
 
-export const getSaveEvaluationMutationOptions = <TError = ErrorType<unknown>,
+export const getSaveEvaluationMutationOptions = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveEvaluation>>, TError,SaveEvaluationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof saveEvaluation>>, TError,SaveEvaluationMutationVariables, TContext> => {
 
@@ -1400,10 +1400,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type SaveEvaluationMutationResult = NonNullable<Awaited<ReturnType<typeof saveEvaluation>>>
     export type SaveEvaluationMutationBody = BodyType<EvaluationInput>
-    export type SaveEvaluationMutationError = ErrorType<unknown>
+    export type SaveEvaluationMutationError = ErrorType<void>
     export type SaveEvaluationMutationVariables = {data: BodyType<EvaluationInput>}
 
-    export const useSaveEvaluation = <TError = ErrorType<unknown>,
+    export const useSaveEvaluation = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveEvaluation>>, TError,SaveEvaluationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof saveEvaluation>>,
@@ -1454,7 +1454,7 @@ return customFetch<Evaluation>(getUpdateEvaluationUrl(id),
 
 export const getUpdateEvaluationMutationKey = () => ['updateEvaluation'] as const;
 
-export const getUpdateEvaluationMutationOptions = <TError = ErrorType<unknown>,
+export const getUpdateEvaluationMutationOptions = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateEvaluation>>, TError,UpdateEvaluationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateEvaluation>>, TError,UpdateEvaluationMutationVariables, TContext> => {
 
@@ -1483,10 +1483,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateEvaluationMutationResult = NonNullable<Awaited<ReturnType<typeof updateEvaluation>>>
     export type UpdateEvaluationMutationBody = BodyType<EvaluationInput>
-    export type UpdateEvaluationMutationError = ErrorType<unknown>
+    export type UpdateEvaluationMutationError = ErrorType<void>
     export type UpdateEvaluationMutationVariables = {id: number;data: BodyType<EvaluationInput>}
 
-    export const useUpdateEvaluation = <TError = ErrorType<unknown>,
+    export const useUpdateEvaluation = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateEvaluation>>, TError,UpdateEvaluationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateEvaluation>>,
@@ -1803,7 +1803,7 @@ export const getGetReportUrl = (params?: GetReportParams,) => {
 }
 
 /**
- * One evaluation per employee for a selected month. Existing daily records are grouped as count totals and criterion averages unless a monthly replacement exists. Defaults to the current Riyadh month. Current reports show active employees; historical months and archive mode preserve evaluated archived employees.
+ * One evaluation per roster member for a selected month and group. Daily originals aggregate unless a monthly replacement exists. Historical names, order and job positions come from frozen monthly rosters, never today's active list. Supervisor scope is forbidden to Viewer. Lead values are never returned.
  */
 export const getReport = async (params?: GetReportParams, options?: Parameters<typeof customFetch>[1]): Promise<Report> => {
 

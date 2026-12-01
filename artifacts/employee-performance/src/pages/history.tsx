@@ -10,8 +10,9 @@ import { ErrorPanel, TableSkeleton } from '@/components/states';
 import { PrintEvaluationsTable } from '@/components/print-tables';
 import { REFETCH_MS } from '@/hooks/use-perf';
 import { usePermissions } from '@/hooks/use-access';
+import { HistoricalNotice } from '@/pages/report';
 import {
-  byOrder, CRITERIA, dateTimeLabel, evaluationKey, fmt, isMonth, matchSearch, monthLabel, riyadhToday,
+  allowedGroup, byOrder, CRITERIA, groupQs, isLeader, parseGroup, dateTimeLabel, evaluationKey, fmt, isMonth, matchSearch, monthLabel, riyadhToday,
   SHIFT_FILTER_LABEL, type ShiftFilter,
 } from '@/lib/perf';
 
@@ -21,9 +22,16 @@ export default function HistoryPage() {
   const qMonth = qs.get('month');
   const [month, setMonth] = useState(() => (isMonth(qMonth) ? qMonth : riyadhToday().slice(0, 7)));
   useEffect(() => { if (isMonth(qMonth)) setMonth(qMonth); }, [qMonth]);
+  const canSup = permissions.viewSupervisorEvaluations;
+  const qGroup = parseGroup(qs.get('group'));
+  const [groupRaw, setGroup] = useState(qGroup);
+  useEffect(() => { setGroup(qGroup); }, [qGroup]);
+  // Never request supervisor data without permission, even from a deep link.
+  const group = allowedGroup(groupRaw, canSup);
+  const sup = group === 'supervisors';
   const [shift, setShift] = useState<ShiftFilter>('all');
   const [search, setSearch] = useState('');
-  const params = { month, shift, includeArchived: 'true' as const };
+  const params = { month, shift, includeArchived: 'true' as const, group };
   const report = useGetReport(params, { query: { queryKey: getGetReportQueryKey(params), refetchInterval: REFETCH_MS } });
 
   const empById = useMemo(() => new Map((report.data?.employees ?? []).map((e) => [e.id, e])), [report.data]);
@@ -38,7 +46,7 @@ export default function HistoryPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-display text-2xl md:text-3xl font-bold">Evaluation archive</h1>
+            <h1 className="font-display text-2xl md:text-3xl font-bold" data-testid="text-archive-title">{sup ? 'Supervisor evaluation archive' : 'Evaluation archive'}</h1>
             <span className="inline-flex items-center gap-1 rounded-full border border-[hsl(var(--sidebar-primary))] bg-accent px-2.5 py-0.5 text-[11px] font-semibold text-accent-foreground" data-testid="status-read-only">
               <Lock className="size-3" /> Read-only
             </span>
@@ -49,7 +57,7 @@ export default function HistoryPage() {
         <div className="no-print flex flex-wrap gap-2">
         {permissions.writeEvaluations && month <= (report.data?.currentMonth ?? riyadhToday().slice(0, 7)) && (
           <Button asChild variant="outline" size="sm">
-            <Link href={`/report?month=${month}`} data-testid="button-edit-archive-month"><Pencil className="size-4" /> Edit evaluations</Link>
+            <Link href={sup ? `/supervisors?month=${month}` : `/report?month=${month}`} data-testid="button-edit-archive-month"><Pencil className="size-4" /> Edit evaluations</Link>
           </Button>
         )}
         <Button variant="outline" size="sm" className="no-print" onClick={() => requestPrint('archive')} disabled={!report.data || evs.length === 0} data-testid="button-print-archive">
@@ -57,8 +65,19 @@ export default function HistoryPage() {
         </Button>
         </div>
       </div>
+      {canSup && (
+        <div className="no-print inline-flex rounded-md border bg-card p-0.5" role="group" aria-label="Evaluation group">
+          {(['employees', 'supervisors'] as const).map((g) => (
+            <button key={g} type="button" onClick={() => setGroup(g)} aria-pressed={group === g} data-testid={`button-group-${g}`}
+              className={`rounded px-3 py-1.5 text-sm transition-colors ${group === g ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
+              {g === 'employees' ? 'Employees' : 'Supervisors'}
+            </button>
+          ))}
+        </div>
+      )}
+      <HistoricalNotice text={report.data?.month === month ? report.data.historicalNotice : null} />
       <FiltersBar month={month} onMonth={setMonth} shift={shift} onShift={setShift} search={search} onSearch={setSearch} />
-      <div className="print-only text-[9px]">Printed: {riyadhToday()} · Read-only archive</div>
+      <div className="print-only text-[9px]">Printed: {riyadhToday()} · Read-only {sup ? 'supervisor ' : ''}archive</div>
 
       {report.isError ? (
         <ErrorPanel error={report.error} onRetry={() => report.refetch()} />
@@ -79,7 +98,7 @@ export default function HistoryPage() {
             <table className="sheet-table w-full min-w-[1080px] border-collapse text-[13px]">
               <thead>
                 <tr className="text-[11px] text-muted-foreground bg-muted/50">
-                  <th className="px-3 py-1.5 text-left">Employee</th>
+                  <th className="px-3 py-1.5 text-left">{sup ? 'Supervisor' : 'Employee'}</th>
                   <th className="px-2">Shift</th>
                   <th className="px-2">Tasks</th>
                   <th className="px-2">Tickets</th>
@@ -93,7 +112,7 @@ export default function HistoryPage() {
                   const emp = empById.get(e.employeeId)!;
                   return (
                     <tr key={evaluationKey(e)} data-testid={`row-evaluation-${e.employeeId}`}>
-                      <td className="px-3 py-1.5 font-medium">{emp.name}</td>
+                      <td className={`px-3 py-1.5 leading-tight ${isLeader(emp) ? 'font-bold' : 'font-medium'}`}>{emp.name}{emp.jobPosition && <span className={`block text-[11px] ${isLeader(emp) ? 'font-bold' : 'font-normal text-muted-foreground'}`}>{emp.jobPosition}</span>}</td>
                       <td className="text-center"><ShiftBadge shift={emp.shift} /></td>
                       <td className="num text-center">{e.tasks}</td>
                       <td className="num text-center">{e.tickets}</td>

@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { GetReportDatesShift } from './getReportDatesShift';
+import type { ReportGroup } from './reportGroup';
 
 export type GetReportDatesParams = {
 /**
@@ -13,4 +14,5 @@ export type GetReportDatesParams = {
  */
 month: string;
 shift?: GetReportDatesShift;
+group?: ReportGroup;
 };
