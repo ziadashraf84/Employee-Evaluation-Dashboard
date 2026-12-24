@@ -161,10 +161,10 @@ function AccessGate({ children }: { children: ReactNode }) {
     },
   });
   const meKey = getGetCurrentAccessQueryKey()[0];
-  const denied = me.isError || (me.data && me.data.user.status !== 'active');
+const denied = me.isError || (!!me.data && me.data.user?.status !== 'active');
 
   // Role downgrade: drop any cached supervisor data as soon as the refreshed access revokes it.
-  const canSup = !!me.data?.permissions.viewSupervisorEvaluations;
+const canSup = !!me.data?.permissions?.viewSupervisorEvaluations;
   useEffect(() => {
     if (!canSup) {
       qc.removeQueries({
@@ -181,8 +181,9 @@ function AccessGate({ children }: { children: ReactNode }) {
 
   if (me.isError) return <AccessRestricted reason={errReason(me.error)} onRetry={() => me.refetch()} retrying={me.isFetching} />;
   if (me.isLoading || !me.data) return <AuthLoading />;
-  if (me.data.user.status !== 'active') {
-    return <AccessRestricted reason={me.data.user.status === 'disabled' ? 'disabled' : 'pending'} onRetry={() => me.refetch()} retrying={me.isFetching} />;
+if (me.data.user?.status !== 'active') {
+    return <AccessRestricted reason={me.data.user?.status === 'disabled' ? 'disabled' : 'pending'}
+ onRetry={() => me.refetch()} retrying={me.isFetching} />;
   }
   return <AccessProvider value={me.data}>{children}</AccessProvider>;
 }

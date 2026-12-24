@@ -13,7 +13,14 @@
     "@replit/connectors-sdk": "^0.7.0"
   },
   "devDependencies": {
+    "lightningcss": "^1.33.0",
     "prettier": "^3.9.10",
     "typescript": "~5.9.3"
+  },
+  "optionalDependencies": {
+    "@esbuild/win32-x64": "0.28.2",
+    "@rollup/rollup-win32-x64-msvc": "4.64.5",
+    "@tailwindcss/oxide-win32-x64-msvc": "4.3.3",
+    "lightningcss-win32-x64-msvc": "1.32.0"
   }
 }

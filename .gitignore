@@ -54,3 +54,7 @@ Thumbs.db
 .cache/
 .local/
 /generated-artifacts/
+
+.env
+.env.*
+!.env.example

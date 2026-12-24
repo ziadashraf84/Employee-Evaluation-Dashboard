@@ -1,0 +1,17 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+
+# Local backups
+*.backup.tsx
+*.backup.txt
+
+# Local logs
+*.log
