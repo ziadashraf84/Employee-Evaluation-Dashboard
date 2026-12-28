@@ -14,9 +14,13 @@ export { identityRealm };
 export const requireIdentity: RequestHandler = async (req, res, next) => {
   res.setHeader("Cache-Control", "no-store, private");
   const auth = getAuth(req);
-  console.log("Clerk authentication diagnostic:", {
-  isAuthenticated: Boolean(auth.userId),
-  hasSessionId: Boolean(auth.sessionId),
+
+console.log("Clerk authentication reason:", {
+  isAuthenticated: auth.isAuthenticated,
+  reason: "reason" in auth ? auth.reason : undefined,
+  message: "message" in auth ? auth.message : undefined,
+  userIdPresent: Boolean(auth.userId),
+  sessionIdPresent: Boolean(auth.sessionId),
   requestHost: req.get("host"),
   forwardedHost: req.get("x-forwarded-host"),
   hasAuthorization: Boolean(req.get("authorization")),
