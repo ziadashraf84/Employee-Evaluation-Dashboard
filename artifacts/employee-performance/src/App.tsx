@@ -1,6 +1,7 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
-import { ClerkProvider, SignIn, SignUp, Show, useClerk } from '@clerk/react';
+import { ClerkProvider, SignIn, SignUp, Show, useClerk, useAuth } from '@clerk/react';
+import { setAuthTokenGetter } from '@workspace/api-client-react';
 import { publishableKeyFromHost } from '@clerk/react/internal';
 import { shadcn } from '@clerk/themes';
 import { useGetCurrentAccess, getGetCurrentAccessQueryKey } from '@workspace/api-client-react';
@@ -148,6 +149,32 @@ function errReason(e: unknown): RestrictedReason {
   if (s === 401) return 'session';
   return 'unknown';
 }
+function ClerkAuthBridge({ children }: { children: ReactNode }) {
+  const { getToken, isLoaded, isSignedIn } = useAuth();
+  const [authReady, setAuthReady] = useState(false);
+
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn) {
+      setAuthTokenGetter(null);
+      setAuthReady(false);
+      return;
+    }
+
+    setAuthTokenGetter(() => getToken());
+    setAuthReady(true);
+
+    return () => {
+      setAuthTokenGetter(null);
+      setAuthReady(false);
+    };
+  }, [getToken, isLoaded, isSignedIn]);
+
+  if (!isLoaded || !isSignedIn || !authReady) {
+    return <AuthLoading />;
+  }
+
+  return <>{children}</>;
+}
 
 /** Gate: business data only renders after GET /api/access/me confirms an active user. */
 function AccessGate({ children }: { children: ReactNode }) {
@@ -204,15 +231,14 @@ function Protected({ children }: { children: ReactNode }) {
   return (
     <>
       <Show when="signed-in">
-        <AccessGate>
-          <AppShell>
-            <RoutedErrorBoundary>{children}</RoutedErrorBoundary>
-          </AppShell>
-        </AccessGate>
-      </Show>
-      <Show when="signed-out">
-        <LandingPage />
-      </Show>
+  <ClerkAuthBridge>
+    <AccessGate>
+      <AppShell>
+        <RoutedErrorBoundary>{children}</RoutedErrorBoundary>
+      </AppShell>
+    </AccessGate>
+  </ClerkAuthBridge>
+</Show>
     </>
   );
 }
