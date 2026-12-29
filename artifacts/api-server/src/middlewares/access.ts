@@ -14,7 +14,25 @@ export { identityRealm };
 export const requireIdentity: RequestHandler = async (req, res, next) => {
   res.setHeader("Cache-Control", "no-store, private");
   const auth = getAuth(req);
+  if (!auth.userId) {
+  try {
+    const diagnostic = await clerkClient.authenticateRequest(req, {
+      secretKey: process.env.CLERK_SECRET_KEY,
+      publishableKey: process.env.CLERK_PUBLISHABLE_KEY,
+    });
 
+    console.log("Clerk verification result:", {
+      status: diagnostic.status,
+      reason: diagnostic.reason,
+      message: diagnostic.message,
+    });
+  } catch (error) {
+    console.error("Clerk verification diagnostic failed:", {
+      name: error instanceof Error ? error.name : "Unknown",
+    });
+  }
+}
+console.log("Clerk auth object keys:", Object.keys(auth));
 console.log("Clerk authentication reason:", {
   isAuthenticated: auth.isAuthenticated,
   reason: "reason" in auth ? auth.reason : undefined,
