@@ -16,10 +16,23 @@ export const requireIdentity: RequestHandler = async (req, res, next) => {
   const auth = getAuth(req);
   if (!auth.userId) {
   try {
-    const diagnostic = await clerkClient.authenticateRequest(req, {
-      secretKey: process.env.CLERK_SECRET_KEY,
-      publishableKey: process.env.CLERK_PUBLISHABLE_KEY,
-    });
+   const requestUrl = new URL(
+  req.originalUrl,
+  `${req.protocol}://${req.get("host")}`
+);
+
+const diagnosticRequest = new Request(requestUrl, {
+  method: req.method,
+  headers: new Headers(req.headers as Record<string, string>),
+});
+
+const diagnostic = await clerkClient.authenticateRequest(
+  diagnosticRequest,
+  {
+    secretKey: process.env.CLERK_SECRET_KEY,
+    publishableKey: process.env.CLERK_PUBLISHABLE_KEY,
+  }
+);
 
     console.log("Clerk verification result:", {
       status: diagnostic.status,
