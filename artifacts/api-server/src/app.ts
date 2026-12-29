@@ -9,6 +9,22 @@ import { AccessBusyError } from "./lib/access-coordination";
 
 const app: Express = express();
 
+// Temporary Clerk API connectivity test
+if (process.env.NODE_ENV === "production") {
+  fetch("https://api.clerk.com")
+    .then((response) => {
+      console.log("Clerk API connectivity:", {
+        status: response.status,
+        reachable: true,
+      });
+    })
+    .catch((error) => {
+      console.error("Clerk API connectivity failed:", {
+        code: error?.cause?.code ?? "unknown",
+        message: error?.message ?? "unknown",
+      });
+    });
+}
 app.use(
   pinoHttp({
     logger,
