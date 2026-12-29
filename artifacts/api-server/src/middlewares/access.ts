@@ -16,6 +16,27 @@ export const requireIdentity: RequestHandler = async (req, res, next) => {
   const auth = getAuth(req);
   if (!auth.userId) {
   try {
+    const response = await fetch("https://api.clerk.com", {
+      signal: AbortSignal.timeout(10000),
+    });
+
+    console.log("CLERK_NETWORK_TEST:", {
+      reachable: true,
+      status: response.status,
+    });
+  } catch (error) {
+    console.error("CLERK_NETWORK_TEST:", {
+      reachable: false,
+      errorName: error instanceof Error ? error.name : "Unknown",
+      errorCode:
+        error instanceof Error && "cause" in error
+          ? (error.cause as { code?: string })?.code
+          : undefined,
+    });
+  }
+}
+  if (!auth.userId) {
+  try {
    const requestUrl = new URL(
   req.originalUrl,
   `${req.protocol}://${req.get("host")}`
