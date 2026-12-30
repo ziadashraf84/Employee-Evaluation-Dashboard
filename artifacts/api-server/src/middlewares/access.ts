@@ -31,8 +31,13 @@ export const requireIdentity: RequestHandler = async (req, res, next) => {
 
       } catch (error) {
         console.error("JWT_SIGNATURE_CHECK: FAILED", {
-          name: error instanceof Error ? error.name : "Unknown",
-        });
+  name: error instanceof Error ? error.name : "Unknown",
+  message: error instanceof Error ? error.message : "Unknown",
+  reason:
+    error && typeof error === "object" && "reason" in error
+      ? String(error.reason)
+      : undefined,
+});
       }
     }
   }
