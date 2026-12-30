@@ -21,6 +21,14 @@ export const requireIdentity: RequestHandler = async (req, res, next) => {
     if (authorization.startsWith("Bearer ")) {
       try {
         const token = authorization.slice(7).trim();
+        console.log("JWT_TOKEN_FORMAT:", {
+  length: token.length,
+  containsEllipsis: token.includes("…"),
+  containsNonAscii: [...token].some(
+    (char) => char.charCodeAt(0) > 127
+  ),
+  segments: token.split(".").length,
+});
 
         await verifyToken(token, {
           secretKey: process.env.CLERK_SECRET_KEY,
