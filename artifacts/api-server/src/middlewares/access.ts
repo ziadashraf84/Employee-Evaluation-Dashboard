@@ -6,6 +6,7 @@ import { getClerkProxyHost } from "./clerkProxyMiddleware";
 import { permissionsFor, type Permission } from "../lib/access-policy";
 import { isClerkNotFound } from "../lib/clerk-errors";
 import { coordinateAccess, emailKey, identityKey, identityRealm } from "../lib/access-coordination";
+import { verifyToken } from "@clerk/backend";
 
 export const currentAccessUser = (res: Response) => res.locals.accessUser as AccessUserRow;
 export { identityRealm };
@@ -14,6 +15,29 @@ export { identityRealm };
 export const requireIdentity: RequestHandler = async (req, res, next) => {
   res.setHeader("Cache-Control", "no-store, private");
   const auth = getAuth(req);
+  if (!auth.userId) {
+  const authorization = req.get("authorization") ?? "";
+
+  if (authorization.startsWith("Bearer ")) {
+    try {
+      const token = authorization.slice(7).trim();
+
+      const result = await verifyToken(token, {
+        secretKey: process.env.CLERK_SECRET_KEY,
+        authorizedParties: ["https://app.velodash.ai"],
+      });
+
+      console.log("JWT verification diagnostic:", {
+        verified: Boolean(result.data),
+        errorReasons: result.errors?.map((error) => error.reason),
+      });
+    } catch (error) {
+      console.error("JWT verification exception:", {
+        name: error instanceof Error ? error.name : "Unknown",
+      });
+    }
+  }
+}
   if (!auth.userId) {
   try {
     const response = await fetch("https://api.clerk.com", {

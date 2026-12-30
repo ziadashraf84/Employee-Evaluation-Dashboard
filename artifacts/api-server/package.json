@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@clerk/backend": "^3.41.0",
     "@clerk/express": "^2.1.112",
     "@clerk/shared": "^4.50.0",
     "@workspace/api-zod": "workspace:*",
