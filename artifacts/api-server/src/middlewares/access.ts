@@ -15,30 +15,27 @@ export { identityRealm };
 export const requireIdentity: RequestHandler = async (req, res, next) => {
   res.setHeader("Cache-Control", "no-store, private");
   const auth = getAuth(req);
-  if (!auth.userId) {
-  const authorization = req.get("authorization") ?? "";
+    if (!auth.userId) {
+    const authorization = req.get("authorization") ?? "";
 
-  if (authorization.startsWith("Bearer ")) {
-    try {
-      const token = authorization.slice(7).trim();
+    if (authorization.startsWith("Bearer ")) {
+      try {
+        const token = authorization.slice(7).trim();
 
-      const result = await verifyToken(token, {
-        secretKey: process.env.CLERK_SECRET_KEY,
-        authorizedParties: ["https://app.velodash.ai"],
-      });
+        await verifyToken(token, {
+          secretKey: process.env.CLERK_SECRET_KEY,
+          authorizedParties: ["https://app.velodash.ai"],
+        });
 
-      console.log("JWT verification diagnostic:", {
-        verified: Boolean(result.data),
-        errorReasons: result.errors?.map((error) => error.reason),
-      });
-    } catch (error) {
-      console.error("JWT verification exception:", {
-  name: error instanceof Error ? error.name : "Unknown",
-  message: error instanceof Error ? error.message : "Unknown",
-});
+        console.log("JWT_SIGNATURE_CHECK: SUCCESS");
+
+      } catch (error) {
+        console.error("JWT_SIGNATURE_CHECK: FAILED", {
+          name: error instanceof Error ? error.name : "Unknown",
+        });
+      }
     }
   }
-}
   if (!auth.userId) {
   try {
     const response = await fetch("https://api.clerk.com", {
