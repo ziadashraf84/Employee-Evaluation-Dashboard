@@ -29,7 +29,17 @@ export const requireIdentity: RequestHandler = async (req, res, next) => {
   ),
   segments: token.split(".").length,
 });
+const secretKey = process.env.CLERK_SECRET_KEY ?? "";
 
+console.log("CLERK_SECRET_KEY_FORMAT:", {
+  present: Boolean(secretKey),
+  length: secretKey.length,
+  containsEllipsis: secretKey.includes("…"),
+  containsNonAscii: [...secretKey].some(
+    (char) => char.charCodeAt(0) > 127
+  ),
+  hasWhitespace: secretKey !== secretKey.trim(),
+});
         await verifyToken(token, {
           secretKey: process.env.CLERK_SECRET_KEY,
           authorizedParties: ["https://app.velodash.ai"],
