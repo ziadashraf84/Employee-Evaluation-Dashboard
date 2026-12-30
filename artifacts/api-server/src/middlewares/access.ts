@@ -33,8 +33,9 @@ export const requireIdentity: RequestHandler = async (req, res, next) => {
       });
     } catch (error) {
       console.error("JWT verification exception:", {
-        name: error instanceof Error ? error.name : "Unknown",
-      });
+  name: error instanceof Error ? error.name : "Unknown",
+  message: error instanceof Error ? error.message : "Unknown",
+});
     }
   }
 }
