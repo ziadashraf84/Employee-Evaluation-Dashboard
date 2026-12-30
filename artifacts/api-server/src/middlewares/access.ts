@@ -6,7 +6,6 @@ import { getClerkProxyHost } from "./clerkProxyMiddleware";
 import { permissionsFor, type Permission } from "../lib/access-policy";
 import { isClerkNotFound } from "../lib/clerk-errors";
 import { coordinateAccess, emailKey, identityKey, identityRealm } from "../lib/access-coordination";
-import { verifyToken } from "@clerk/backend";
 
 export const currentAccessUser = (res: Response) => res.locals.accessUser as AccessUserRow;
 export { identityRealm };
@@ -15,113 +14,7 @@ export { identityRealm };
 export const requireIdentity: RequestHandler = async (req, res, next) => {
   res.setHeader("Cache-Control", "no-store, private");
   const auth = getAuth(req);
-    if (!auth.userId) {
-    const authorization = req.get("authorization") ?? "";
 
-    if (authorization.startsWith("Bearer ")) {
-      try {
-        const token = authorization.slice(7).trim();
-        console.log("JWT_TOKEN_FORMAT:", {
-  length: token.length,
-  containsEllipsis: token.includes("…"),
-  containsNonAscii: [...token].some(
-    (char) => char.charCodeAt(0) > 127
-  ),
-  segments: token.split(".").length,
-});
-const secretKey = process.env.CLERK_SECRET_KEY ?? "";
-
-console.log("CLERK_SECRET_KEY_FORMAT:", {
-  present: Boolean(secretKey),
-  length: secretKey.length,
-  containsEllipsis: secretKey.includes("…"),
-  containsNonAscii: [...secretKey].some(
-    (char) => char.charCodeAt(0) > 127
-  ),
-  hasWhitespace: secretKey !== secretKey.trim(),
-});
-        await verifyToken(token, {
-          secretKey: process.env.CLERK_SECRET_KEY,
-          authorizedParties: ["https://app.velodash.ai"],
-        });
-
-        console.log("JWT_SIGNATURE_CHECK: SUCCESS");
-
-      } catch (error) {
-        console.error("JWT_SIGNATURE_CHECK: FAILED", {
-  name: error instanceof Error ? error.name : "Unknown",
-  message: error instanceof Error ? error.message : "Unknown",
-  reason:
-    error && typeof error === "object" && "reason" in error
-      ? String(error.reason)
-      : undefined,
-});
-      }
-    }
-  }
-  if (!auth.userId) {
-  try {
-    const response = await fetch("https://api.clerk.com", {
-      signal: AbortSignal.timeout(10000),
-    });
-
-    console.log("CLERK_NETWORK_TEST:", {
-      reachable: true,
-      status: response.status,
-    });
-  } catch (error) {
-    console.error("CLERK_NETWORK_TEST:", {
-      reachable: false,
-      errorName: error instanceof Error ? error.name : "Unknown",
-      errorCode:
-        error instanceof Error && "cause" in error
-          ? (error.cause as { code?: string })?.code
-          : undefined,
-    });
-  }
-}
-  if (!auth.userId) {
-  try {
-   const requestUrl = new URL(
-  req.originalUrl,
-  `${req.protocol}://${req.get("host")}`
-);
-
-const diagnosticRequest = new Request(requestUrl, {
-  method: req.method,
-  headers: new Headers(req.headers as Record<string, string>),
-});
-
-const diagnostic = await clerkClient.authenticateRequest(
-  diagnosticRequest,
-  {
-    secretKey: process.env.CLERK_SECRET_KEY,
-    publishableKey: process.env.CLERK_PUBLISHABLE_KEY,
-  }
-);
-
-    console.log("Clerk verification result:", {
-      status: diagnostic.status,
-      reason: diagnostic.reason,
-      message: diagnostic.message,
-    });
-  } catch (error) {
-    console.error("Clerk verification diagnostic failed:", {
-      name: error instanceof Error ? error.name : "Unknown",
-    });
-  }
-}
-console.log("Clerk auth object keys:", Object.keys(auth));
-console.log("Clerk authentication reason:", {
-  isAuthenticated: auth.isAuthenticated,
-  reason: "reason" in auth ? auth.reason : undefined,
-  message: "message" in auth ? auth.message : undefined,
-  userIdPresent: Boolean(auth.userId),
-  sessionIdPresent: Boolean(auth.sessionId),
-  requestHost: req.get("host"),
-  forwardedHost: req.get("x-forwarded-host"),
-  hasAuthorization: Boolean(req.get("authorization")),
-});
   if (!auth.userId) {
     res.status(401).json({ error: "Sign in to access this private workspace." }); return;
   }

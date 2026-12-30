@@ -8,25 +8,6 @@ import { CLERK_PROXY_PATH, clerkProxyMiddleware } from "./middlewares/clerkProxy
 import { AccessBusyError } from "./lib/access-coordination";
 
 const app: Express = express();
-// Temporary Clerk API connectivity test
-if (process.env.NODE_ENV === "production") {
-  console.log("Clerk connectivity test started");
- 
-  fetch("https://api.clerk.com", {
-    signal: AbortSignal.timeout(10000),
-  })
-    .then((response) => {
-      console.log("Clerk API connectivity SUCCESS:", {
-        status: response.status,
-      });
-    })
-    .catch((error) => {
-      console.error("Clerk API connectivity FAILED:", {
-        name: error?.name,
-        code: error?.cause?.code ?? "unknown",
-      });
-    });
-}
 app.use(
   pinoHttp({
     logger,
@@ -54,7 +35,7 @@ app.use(
   clerkMiddleware({
     publishableKey: process.env.CLERK_PUBLISHABLE_KEY,
     secretKey: process.env.CLERK_SECRET_KEY,
-    debug: true,
+    debug: false,
   }),
 );
 app.use("/api", router);
