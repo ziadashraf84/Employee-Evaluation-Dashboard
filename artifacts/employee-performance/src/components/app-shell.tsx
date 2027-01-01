@@ -37,7 +37,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="block text-[11px] opacity-70">NOC evaluations and shift roster</span>
             </span>
           </Link>
-          <nav className="flex gap-1 overflow-x-auto order-3 md:order-none w-full md:w-auto">
+          <nav className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden order-3 md:order-none w-full md:w-auto">
             {NAV.filter((n) => (!n.admin || canManage) && (!('sup' in n) || canSup)).map((n) => {
               const active = loc === n.href;
               return (
